@@ -136,7 +136,7 @@ Diese Datei hält die Absprachen fest, damit jede neue Sitzung nahtlos weiterarb
   `config.js` läuft die App im lokalen Testmodus mit Demo-Daten.
 
 ## Übergabe (Stand 25.11.2026, neuer Chat)
-- Alle PRs bis #58 sind gemergt; #59 (keine Browser-Fenster mehr, Eingaben bleiben erhalten) offen. update-17 (Füllstand) muss der Betreiber noch ausführen (hat vor dem Update gemergt). Arbeitszweig `claude/plan-extras`; vor neuer Arbeit auf `origin/main` setzen.
+- Alle PRs bis #59 sind gemergt; #60 offen (kürzere SMS + Gastank-Prognose, airbnb-Zuordnung, doppelte Zählernummern) – nach dem Mergen beide Edge Functions (hue-waechter, klima) in Supabase neu deployen. update-17 (Füllstand) muss der Betreiber noch ausführen (hat vor dem Update gemergt). Arbeitszweig `claude/plan-extras`; vor neuer Arbeit auf `origin/main` setzen – vorher prüfen, ob der letzte PR wirklich gemergt ist (07.12.2026 versehentlich einen offenen PR überschrieben).
 - Letzte Version: `?v=20261207-1` (nächste: `-2` oder neues Datum).
 - Vom Betreiber noch zu prüfen (Rückmeldung abwarten): Safari schlägt im Zuordnungsfeld (Stromkasten bearbeiten) keine Mac-Kontakte mehr vor;
   W-11 unter W-12 auf der Map jetzt anklickbar (Schildchen kommt beim Überfahren nach vorne).
@@ -157,6 +157,7 @@ Diese Datei hält die Absprachen fest, damit jede neue Sitzung nahtlos weiterarb
   OAuth je Bridge, SMS über seven.io), `supabase/update-9.sql` (Tabellen hue_bridges/hue_oauth geheim,
   waechter_status für Team lesbar), `supabase/waechter-zeitplan.sql` (pg_cron alle 5 Min.), `js/waechter.js`
   (Anzeige im airbnb-Fenster, Reiter airbnb, Warnzeichen auf der Map). Erfahrung 03.11.2026: Bridge Bus 2 verlor nachts (ca. 3 Uhr, Router-Neueinwahl/Update?) die Hue-Cloud-Verbindung, vor Ort lief alles → Fernabfrage blind;
+  SMS-Texte (02.12.2026, nach 142 SMS in gut 5 Wochen): jede SMS höchstens 160 Zeichen, kein „°“ (sonst Unicode = 2 Teile), „Grad“ ausgeschrieben; seven.io zählt je Nummer und je Teil. Entwarnungen bleiben (Betreiber). Empfänger passt der Betreiber selbst an.
   Temperatur bei fehlender Verbindung grau mit „Stand“. Regeln: Bridge > 30 Min. nicht
   erreichbar → SMS (Ausfall ab 22–8 Uhr: erst nach 3 Std., wegen nächtlicher Fehlalarme; Gäste merkten nichts), Temperatur < 6 °C → sofort SMS (Entwarnung ab 8 °C), Batterie ≤ 15 % → SMS + To-Do beim Bus; Hue-Antwort HTTP 521/522/523 = Bridge nicht mit der Hue-Cloud verbunden (= nicht erreichbar; Erfahrung 17.–20.11.2026, vorher als „Hue gestört“ still übergangen); sonstige unklare Antworten länger als 2 Std.: läuft eine andere Bridge → gilt als nicht erreichbar, sonst SMS „Überwachung blind“ nur an SMS_ADMIN; App zeigt „keine Daten seit …“ ab 1 Std. ohne Antwort; SMS-Texte locker formuliert (vom Betreiber); Technik-Hinweise (Batterie, Hue-/Tuya-Zugang) nur an Secret `SMS_ADMIN` (Betreiber), Stromausfall/Frost an alle (`SMS_EMPFAENGER`), Bus mit Standort „LONDONBUS 2 (Teich)“ (ORTSZUSATZ in der Funktion); keine
   separate Warnung für Stromausfall im Bad (vom Betreiber so gewünscht). Einrichtung: SETUP.md.

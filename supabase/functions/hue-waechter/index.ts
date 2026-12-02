@@ -4,6 +4,7 @@
 // (Zeitplan: supabase/waechter-zeitplan.sql) prüft die Funktion über die Hue-Fernsteuerung:
 //   - Ist die Bridge erreichbar? Nein, länger als 30 Min. (nachts 22–8 Uhr: 3 Std.) → SMS (Strom oder Internet weg; Hinweis, wenn andere Bridges laufen)
 //   - Temperatur der Hue-Bewegungsmelder: unter 6 °C → sofort SMS „Frostgefahr“ (Entwarnung ab 8 °C)
+// SMS-Texte kurz halten (höchstens 160 Zeichen, kein °, keine „“ –): sonst zählt seven.io 2 SMS je Nummer.
 //   - Batterie eines Melders unter 15 % → SMS
 // Kommt alles wieder in Ordnung, gibt es eine Entwarnung. Den Zustand liest die App aus der
 // Tabelle waechter_status (nur Team-Mitglieder).
@@ -98,7 +99,8 @@ const clock = (iso: string | null) => {
   if (!iso) return '?';
   return new Date(iso).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
 };
-const deg = (t: number) => `${t.toFixed(1).replace('.', ',')} °C`;
+// „Grad“ ausgeschrieben: das Zeichen ° macht aus einer SMS zwei (Unicode statt GSM-Zeichensatz)
+const deg = (t: number) => `${t.toFixed(1).replace('.', ',')} Grad`;
 
 // Handynummern für seven.io: nur Ziffern, deutsche Vorwahl ergänzen
 export function phoneList(raw: string) {
@@ -276,14 +278,14 @@ export function createWaechter(db: Db, env: Env, fetchFn: typeof fetch = fetch, 
       // Zugang abgelaufen / Hue antwortet nicht: Überwachung ist blind → einmal Bescheid geben
       if (r.error && r.error !== s.error) {
         alerts.push({ s, admin: true, text: r.error === BLIND_ERR
-          ? `${name} - Hue antwortet seit ${clock(s.last_ok || s.since)} nicht mehr, Überwachung läuft gerade blind. Joel, schau mal rein!`
-          : `${name} - Ups, Hue Zugang abgelaufen. Gibt also aktuell keine Überwachung. Joel, kümmer dich mal ja!` });
+          ? `${name}: Hue antwortet seit ${clock(s.last_ok || s.since)} nicht, Überwachung blind. Joel, schau mal rein!`
+          : `${name}: Ups, Hue-Zugang abgelaufen, keine Überwachung. Joel, kümmer dich mal!` });
       }
       s.error = r.error;
 
       if (r.state === 'online') {
         if (s.online !== true) s.since = iso;
-        if (s.alarm_offline) alerts.push({ s, flag: 'alarm_offline', value: false, text: `${name} - Entwarnung, alles wieder Takko. Hue Bridge ist wieder erreichbar (ausgefallen seit ${clock(s.last_ok)}).` });
+        if (s.alarm_offline) alerts.push({ s, flag: 'alarm_offline', value: false, text: `${name}: Entwarnung, alles wieder Takko. Bridge wieder erreichbar (weg seit ${clock(s.last_ok)}).` });
         s.online = true;
         s.last_ok = iso;
         if (r.sensors) s.sensors = r.sensors;
@@ -294,17 +296,17 @@ export function createWaechter(db: Db, env: Env, fetchFn: typeof fetch = fetch, 
         if (cold.length) {
           s.frost_since = s.frost_since || iso;
           if (!s.alarm_frost && minutes(s.frost_since, now) >= FROST_MIN - 0.5) {
-            alerts.push({ s, flag: 'alarm_frost', value: true, text: `${name} - Uiuiui, Temperatur im Bad bei ${deg(Math.min(...cold.map((x) => x.temp as number)))}, das ist frisch. Bitte prüfen, bevor da wieder ne Leitung platzt!` });
+            alerts.push({ s, flag: 'alarm_frost', value: true, text: `${name}: Uiuiui, Bad nur ${deg(Math.min(...cold.map((x) => x.temp as number)))}. Bitte prüfen, bevor ne Leitung platzt!` });
           }
         } else if (s.min_temp === null || s.min_temp >= FROST_CLEAR) {
-          if (s.alarm_frost) alerts.push({ s, flag: 'alarm_frost', value: false, text: `${name} - Entspann dich, Bad-Temperatur wieder bei muggeligen ${s.min_temp !== null ? deg(s.min_temp) : 'über ' + FROST_CLEAR + ' °C'}.` });
+          if (s.alarm_frost) alerts.push({ s, flag: 'alarm_frost', value: false, text: `${name}: Entwarnung, Bad wieder muggelige ${s.min_temp !== null ? deg(s.min_temp) : 'über ' + FROST_CLEAR + ' Grad'}.` });
           s.frost_since = null;
         }
         // Batterie
         const weak = s.sensors.filter((x) => typeof x.battery === 'number' && x.battery <= BATTERY_LOW);
         if (weak.length && !s.alarm_battery) {
           const pct = Math.min(...weak.map((x) => x.battery as number));
-          alerts.push({ s, flag: 'alarm_battery', value: true, admin: true, text: `${name} - Langsam geht dem Temperatursensor der Saft aus, hat nur noch ${pct} %. Am besten demnächst mal tauschen das Teil.` });
+          alerts.push({ s, flag: 'alarm_battery', value: true, admin: true, text: `${name}: Temperatursensor hat nur noch ${pct} % Batterie, demnächst mal tauschen.` });
           // automatisch als To-Do beim Bus
           try {
             await db.addTodo(b.place_id, BATTERY_TODO, `${weak.map((x) => `${x.name}: ${x.battery} %`).join(', ')} – Batterien tauschen (Lithium-AAA). Automatisch angelegt vom Stromwächter.`);
@@ -318,7 +320,7 @@ export function createWaechter(db: Db, env: Env, fetchFn: typeof fetch = fetch, 
         // gezählt ab „zuletzt erreichbar“ (der Ausfall begann irgendwann danach)
         const gone = s.last_ok || s.since;
         if (!s.alarm_offline && minutes(gone, now) >= offlineLimit(gone) - 0.5) {
-          alerts.push({ s, flag: 'alarm_offline', value: true, offline: true, text: `${name} - Oha, Hue Bridge nicht erreichbar (zuletzt ${clock(gone)}). Könnte n Stromausfall sein oder Internet weg, kann mal einer checken bitte?!` });
+          alerts.push({ s, flag: 'alarm_offline', value: true, offline: true, text: `${name}: Oha, Bridge nicht erreichbar seit ${clock(gone)}. Strom oder Internet weg? Bitte checken!` });
         }
       }
       results.push(s);
@@ -326,14 +328,14 @@ export function createWaechter(db: Db, env: Env, fetchFn: typeof fetch = fetch, 
 
     // Ist eine andere Bridge gleichzeitig erreichbar, liegt es eher am Internet/an der Bridge im Bus als an Hue
     const reachable = results.filter((x) => x.online === true).map((x) => smsName(names[x.place_id] || 'Unterkunft'));
-    if (reachable.length) alerts.forEach((a) => { if (a.offline) a.text += ` (${reachable.join(', ')} läuft normal. Tipp: Bridge kurz aus- und wieder einstecken.)`; });
+    if (reachable.length) alerts.forEach((a) => { if (a.offline) a.text += ` ${reachable.join(', ')} läuft. Tipp: neu einstecken.`; });
     // eine gemeinsame SMS je Empfängerkreis: Warnungen an alle, Technik-Hinweise (Batterie, Zugang) nur an den Betreiber
     let smsError: string | null = null;
     for (const nurAdmin of [false, true]) {
       const group = alerts.filter((a) => !!a.admin === nurAdmin);
       if (!group.length) continue;
       const both = group.filter((a) => a.flag === 'alarm_offline' && a.value).length > 1;
-      const text = group.map((a) => a.text).join('\n') + (both ? '\n(Mehrere Unterkünfte gleichzeitig – evtl. Internet- oder Hue-Störung.)' : '');
+      const text = group.map((a) => a.text).join('\n') + (both ? '\nMehrere gleichzeitig, evtl. Internet- oder Hue-Störung.' : '');
       const sms = await sendSms(text, nurAdmin);
       // bei echtem Fehler Merker nicht setzen → nächster Durchlauf versucht es erneut
       if (sms.ok || !sms.configured) group.forEach((a) => { if (a.flag) a.s[a.flag] = a.value as boolean; });
@@ -422,7 +424,7 @@ export function createWaechter(db: Db, env: Env, fetchFn: typeof fetch = fetch, 
       return json({ ok: true });
     }
     if (action === 'test-sms') {
-      const r = await sendSms(`TEST: gibt so ne SMS bei Stromausfall in den Londonbussen oder wenn die Temperatur in einem Bad unter ${FROST_TEMP} °C fällt.`);
+      const r = await sendSms(`TEST: So ne SMS kommt bei Stromausfall in den Londonbussen oder wenn ein Bad unter ${FROST_TEMP} Grad fällt.`);
       return json(r, r.ok ? 200 : 400);
     }
     if (action === 'check-now') return json(await check(body.place_id ? String(body.place_id) : undefined));
