@@ -186,7 +186,7 @@ export function createKlima(db: Db, env: (k: string) => string | undefined, fetc
     // Zugang verweigert (z. B. Probezeitraum abgelaufen) → einmal Bescheid geben
     if (error && !hadError && !onlyPlace) {
       console.warn('Tuya', error);
-      await sendSms('Klimasteuerung: Tuya-Zugang klemmt, Automatik pausiert. Heizung läuft weiter wie eingestellt. Evtl. Tuya-Probezeit verlängern (platform.tuya.com).');
+      await sendSms('Heizung Busse: Tuya-Zugang klemmt, Automatik pausiert, Heizung läuft wie eingestellt. Evtl. Tuya-Probezeit verlängern (platform.tuya.com).');
     }
     return { checked: rows.length, error, auto: done, rows };
   }
