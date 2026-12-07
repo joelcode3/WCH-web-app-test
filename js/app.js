@@ -794,10 +794,12 @@
       const older = opts.more && !inaktiv ? all.slice(0, Math.max(0, all.length - n)).reverse() : [];
       const ed = (r) => (opts.edit ? `<td class="rd-ed"><button type="button" class="rd-edit" data-edit-read="${r.id}" title="Zählerstand bearbeiten" aria-label="Zählerstand vom ${fmtDate(r.date)} bearbeiten">${ICON.edit}</button></td>` : '');
       const tcls = `ws-read${opts.edit ? ' is-edit' : ''}`;
-      const noteRow = (r) => (r.note ? `<tr class="rd-note-row"><td colspan="${opts.edit ? 4 : 3}">${BICO.note || ''}${h(r.note)}</td></tr>` : '');
+      // Notiz: breit in eigener Spalte derselben Zeile (rd-note-cell), schmal als Zeile darunter (rd-note-row)
+      const noteCell = (r) => `<td class="rd-note-cell" title="${h(r.note || '')}">${h(r.note || '')}</td>`;
+      const noteRow = (r) => (r.note ? `<tr class="rd-note-row"><td colspan="5">${h(r.note)}</td></tr>` : '');
       const reads = rs.length ? `<table class="${tcls}"><tbody>${rs.map((r) => {
         const i = all.indexOf(r), prev = i > 0 ? all[i - 1] : null;
-        return `<tr><td>${fmtDate(r.date)}</td><td class="num">${fmtNum(r.value)} ${unit(m.type)}</td><td class="num muted">${inaktiv ? inaktivTag('in-table') : prev ? fmtDiff(r.value - prev.value, m.type) : ''}</td>${ed(r)}</tr>${noteRow(r)}`;
+        return `<tr><td>${fmtDate(r.date)}</td><td class="num">${fmtNum(r.value)} ${unit(m.type)}</td><td class="num muted">${inaktiv ? inaktivTag('in-table') : prev ? fmtDiff(r.value - prev.value, m.type) : ''}</td>${noteCell(r)}${ed(r)}</tr>${noteRow(r)}`;
       }).join('')}</tbody></table>` : '<p class="muted small" style="margin:4px 0 0">Noch kein Zählerstand.</p>';
       const last = all[all.length - 1];
       const body = opts.reads === false ? ''
@@ -805,7 +807,7 @@
         ? `<div class="bx-info bx-lastline">${last ? `<strong>${fmtNum(last.value)} ${unit(m.type)}</strong> <span class="muted">· ${fmtDate(last.date)}</span>${last.note ? ` <span class="muted">· ${h(last.note)}</span>` : ''}` : '<span class="muted">Noch kein Zählerstand.</span>'}</div>`
         : reads + (older.length ? `<details class="bx-more"><summary>Ältere Stände (${older.length})</summary><table class="${tcls}"><tbody>${older.map((r) => {
           const i = all.indexOf(r), prev = i > 0 ? all[i - 1] : null;
-          return `<tr><td>${fmtDate(r.date)}</td><td class="num">${fmtNum(r.value)} ${unit(m.type)}</td><td class="num muted">${prev ? fmtDiff(r.value - prev.value, m.type) : ''}</td>${ed(r)}</tr>${noteRow(r)}`;
+          return `<tr><td>${fmtDate(r.date)}</td><td class="num">${fmtNum(r.value)} ${unit(m.type)}</td><td class="num muted">${prev ? fmtDiff(r.value - prev.value, m.type) : ''}</td>${noteCell(r)}${ed(r)}</tr>${noteRow(r)}`;
         }).join('')}</tbody></table></details>` : '');
       return `<div class="bx-meter${m.type === 'gas' ? ' is-gas' : ''}${inaktiv ? ' is-inaktiv' : ''}" data-mid="${m.id}">
         <div class="bx-code">${BICO.meter}<strong class="mono">${meterCodeHtml(m, 'ohne Nummer')}</strong>${this.meterWarnHtml(m)}${fuse ? `<span class="bx-fuse">${BICO.fuse}${h(fuse)}</span>` : ''}${inaktiv ? inaktivTag(opts.reads !== false && n !== 0 ? 'has-tbl' : '') : ''}</div>
