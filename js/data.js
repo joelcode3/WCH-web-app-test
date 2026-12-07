@@ -35,6 +35,8 @@
     camper:    'Camperstrom',
     rezeption: 'Rezeption / Gebäude',
     sonstiges: 'Sonstiger Betrieb',
+    airbnb_glamping: 'airbnb – Glamping',
+    airbnb_busse: 'airbnb – Busse',
   };
 
   const GAS = {
@@ -814,6 +816,7 @@
     },
     serviceMeters() { return this.sortMeters(this.data.meters.filter((m) => !this.parcel(m.parcelId))); },
     isService(m) { return !this.parcel(m.parcelId); },
+    isAirbnbPurpose(p) { return String(p || '').startsWith('airbnb_'); },
     // "Betrieb: Sanitäranlagen – Sanitärgebäude"
     // freier Zähler: im Kasten, aber (noch) keiner Parzelle und keinem Betrieb zugeordnet
     isFreeMeter: (m) => m.purpose === 'frei' && !m.parcelId,
@@ -854,10 +857,12 @@
       const list = this.readingsOf(meterId);
       return list[list.length - 1] || null;
     },
-    upsertReading(meterId, date, value) {
+    // note: Notiz zum Stand (freiwillig; undefined = bisherige Notiz behalten)
+    upsertReading(meterId, date, value, note) {
       const existing = this.data.readings.find((r) => r.meterId === meterId && r.date === date);
-      if (existing) existing.value = value;
-      else this.data.readings.push({ id: uid('r'), meterId, date, value });
+      const n = note === undefined ? undefined : String(note).trim();
+      if (existing) { existing.value = value; if (n !== undefined) existing.note = n; }
+      else this.data.readings.push({ id: uid('r'), meterId, date, value, note: n || '' });
     },
     readingDates(type) {
       const ids = new Set(this.data.meters.filter((m) => m.type === type).map((m) => m.id));

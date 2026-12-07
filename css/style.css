@@ -1695,3 +1695,22 @@ input.is-invalid { border-color: var(--gefahr) !important; box-shadow: 0 0 0 2px
 .ask-dialog { width: min(420px, calc(100vw - 32px)); }
 .ask-text { font-size: 1rem; line-height: 1.45; }
 .ask-dialog input[name=v] { width: 100%; }
+
+/* Gastank: Hover-Feld auf der Map (letzter Füllstand, Schätzung, Prognose) */
+.leaflet-tooltip.tank-tip { padding: 9px 12px; border-radius: 10px; border: 1px solid #9fd3bb; background: #edf7f1; color: #17402f;
+  font-size: .85rem; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,.15); white-space: nowrap; }
+.leaflet-tooltip.tank-tip::before { border-top-color: #9fd3bb; }
+.leaflet-tooltip.tank-tip .warn { white-space: normal; display: inline-block; max-width: 260px; }
+
+/* Doppelte Zählernummer ist erlaubt → nur gelber Hinweis statt roter Fehlermeldung */
+.meter-edit.has-warn, .mx-row.has-warn { border-color: #e9cf8f; background: #fdf7e6; }
+.meter-edit .dup-warn, .mx-row .dup-warn { color: #8a5a00; }
+.meter-edit .dup-warn::before, .mx-row .dup-warn::before { background: #e0a526; }
+
+/* Notiz zum Zählerstand */
+.rd-in { flex-wrap: wrap; }
+.rd-in input.rd-note { flex: 1 1 100%; width: 100%; text-align: left; font-size: .85rem; padding: 4px 8px; font-variant-numeric: normal; }
+.reading-row input.rd-note { grid-column: 1 / -1; text-align: left; font-size: .88rem; padding: 5px 8px; font-variant-numeric: normal; }
+@media (max-width: 860px) { .reading-row input.rd-note { grid-area: auto; grid-column: 1 / -1; } }
+.ws-read tr.rd-note-row td { border-top: 0; padding-top: 0; color: var(--text-leise); font-size: .82rem; font-style: italic; white-space: normal; }
+.ws-read tr:has(+ tr.rd-note-row) td { border-bottom: 0; }

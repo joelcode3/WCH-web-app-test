@@ -68,8 +68,8 @@
     },
     {
       key: 'readings',
-      toRow: (r) => ({ id: r.id, meter_id: r.meterId, date: r.date, value: Number(r.value) }),
-      fromRow: (r) => ({ id: r.id, meterId: r.meter_id, date: r.date, value: Number(r.value) }),
+      toRow: (r) => ({ id: r.id, meter_id: r.meterId, date: r.date, value: Number(r.value), note: r.note || '' }),
+      fromRow: (r) => ({ id: r.id, meterId: r.meter_id, date: r.date, value: Number(r.value), note: r.note || '' }),
     },
     // Neu mit Update 5 – fehlen die Tabellen noch, läuft die App ohne sie weiter (optional)
     {
@@ -116,7 +116,7 @@
   ];
 
   // Spalten aus späteren Updates: fehlen sie noch, werden sie beim Speichern weggelassen
-  const OPTIONAL_COLS = { tanks: ['fuellstand'], parcels: ['miete'], meters: ['fuses', 'fuse_box_id'], places: ['ical_url', 'photo', 'wasser'], termine: ['anzahl'], todos: ['kalender'] };
+  const OPTIONAL_COLS = { tanks: ['fuellstand'], readings: ['note'], parcels: ['miete'], meters: ['fuses', 'fuse_box_id'], places: ['ical_url', 'photo', 'wasser'], termine: ['anzahl'], todos: ['kalender'] };
 
   const PAGE = 1000;
   const BUCKET = 'todo-fotos';

@@ -418,6 +418,7 @@
         onClear: () => { location.hash = '#/karte'; },
         onModeChange: () => this.renderModebar(),
         schachtTip: (o) => Wasser.tipHtml(o),
+        tankTip: (t) => TankLevel.tipHtml(t),
         schachtWarn: (o) => Wasser.frostOpen(o).length > 0,
       });
 
@@ -701,7 +702,7 @@
         const free = S.isFreeMeter(m);
         return `<li class="meter-item">${free ? '<span class="nr nr-sm nr-free" title="Freier Zähler">F</span>' : serviceBadge()}
           <div class="body">
-            <div class="line1">${h(S.purposeText(m))} <span class="badge">${free ? 'frei' : 'Betrieb'}</span></div>
+            <div class="line1">${h(S.purposeText(m))} <span class="badge">${free ? 'frei' : S.isAirbnbPurpose(m.purpose) ? 'airbnb' : 'Betrieb'}</span></div>
             <div class="line2"><span class="mono">${meterCodeHtml(m)}</span>${context === 'service' ? ` · ${h(S.meterPlace(m) || 'ohne Kasten')}` : ''}${S.fusesText(m) ? ` · Sich. ${h(S.fusesText(m))}` : ''} · ${lastTxt}</div>
           </div></li>`;
       }
@@ -731,6 +732,7 @@
         const avg = opts.avg ? `<div class="bx-avgcol">${this.groupAvgHtml(g.meters)}</div>` : '';
         const head = g.p ? `${nrBadge(g.p, 'nr-xs')}<strong>${h(tenantName(g.p))}</strong>`
           : S.isFreeMeter(m0) ? `<span class="nr nr-xs nr-free">F</span><strong>Frei – nicht zugeordnet</strong>`
+            : S.isAirbnbPurpose(m0.purpose) ? `<span class="nr nr-xs nr-free">A</span><strong>${h(S.purposeText(m0))}</strong>`
             : `<span class="nr nr-xs nr-free">B</span><strong>${h(S.purposeText(m0))} <span class="muted" style="font-weight:400">· Betrieb</span></strong>`;
         return `<li class="bx-group${g.p ? ' is-link' : ''}${avg ? ' has-avg' : ''}"${g.p ? ` data-goto="#/karte/parcel/${g.p.id}" tabindex="0"` : ''}>
           <div class="bx-head">${head}</div>${avg}
@@ -792,17 +794,18 @@
       const older = opts.more && !inaktiv ? all.slice(0, Math.max(0, all.length - n)).reverse() : [];
       const ed = (r) => (opts.edit ? `<td class="rd-ed"><button type="button" class="rd-edit" data-edit-read="${r.id}" title="Zählerstand bearbeiten" aria-label="Zählerstand vom ${fmtDate(r.date)} bearbeiten">${ICON.edit}</button></td>` : '');
       const tcls = `ws-read${opts.edit ? ' is-edit' : ''}`;
+      const noteRow = (r) => (r.note ? `<tr class="rd-note-row"><td colspan="${opts.edit ? 4 : 3}">${BICO.note || ''}${h(r.note)}</td></tr>` : '');
       const reads = rs.length ? `<table class="${tcls}"><tbody>${rs.map((r) => {
         const i = all.indexOf(r), prev = i > 0 ? all[i - 1] : null;
-        return `<tr><td>${fmtDate(r.date)}</td><td class="num">${fmtNum(r.value)} ${unit(m.type)}</td><td class="num muted">${inaktiv ? inaktivTag('in-table') : prev ? fmtDiff(r.value - prev.value, m.type) : ''}</td>${ed(r)}</tr>`;
+        return `<tr><td>${fmtDate(r.date)}</td><td class="num">${fmtNum(r.value)} ${unit(m.type)}</td><td class="num muted">${inaktiv ? inaktivTag('in-table') : prev ? fmtDiff(r.value - prev.value, m.type) : ''}</td>${ed(r)}</tr>${noteRow(r)}`;
       }).join('')}</tbody></table>` : '<p class="muted small" style="margin:4px 0 0">Noch kein Zählerstand.</p>';
       const last = all[all.length - 1];
       const body = opts.reads === false ? ''
         : n === 0
-        ? `<div class="bx-info bx-lastline">${last ? `<strong>${fmtNum(last.value)} ${unit(m.type)}</strong> <span class="muted">· ${fmtDate(last.date)}</span>` : '<span class="muted">Noch kein Zählerstand.</span>'}</div>`
+        ? `<div class="bx-info bx-lastline">${last ? `<strong>${fmtNum(last.value)} ${unit(m.type)}</strong> <span class="muted">· ${fmtDate(last.date)}</span>${last.note ? ` <span class="muted">· ${h(last.note)}</span>` : ''}` : '<span class="muted">Noch kein Zählerstand.</span>'}</div>`
         : reads + (older.length ? `<details class="bx-more"><summary>Ältere Stände (${older.length})</summary><table class="${tcls}"><tbody>${older.map((r) => {
           const i = all.indexOf(r), prev = i > 0 ? all[i - 1] : null;
-          return `<tr><td>${fmtDate(r.date)}</td><td class="num">${fmtNum(r.value)} ${unit(m.type)}</td><td class="num muted">${prev ? fmtDiff(r.value - prev.value, m.type) : ''}</td>${ed(r)}</tr>`;
+          return `<tr><td>${fmtDate(r.date)}</td><td class="num">${fmtNum(r.value)} ${unit(m.type)}</td><td class="num muted">${prev ? fmtDiff(r.value - prev.value, m.type) : ''}</td>${ed(r)}</tr>${noteRow(r)}`;
         }).join('')}</tbody></table></details>` : '');
       return `<div class="bx-meter${m.type === 'gas' ? ' is-gas' : ''}${inaktiv ? ' is-inaktiv' : ''}" data-mid="${m.id}">
         <div class="bx-code">${BICO.meter}<strong class="mono">${meterCodeHtml(m, 'ohne Nummer')}</strong>${this.meterWarnHtml(m)}${fuse ? `<span class="bx-fuse">${BICO.fuse}${h(fuse)}</span>` : ''}${inaktiv ? inaktivTag(opts.reads !== false && n !== 0 ? 'has-tbl' : '') : ''}</div>
@@ -1516,7 +1519,7 @@
   function meterOwner(m) {
     const p = S.parcel(m.parcelId);
     if (p) return `Parzelle ${p.nr}${p.tenant.name ? ` (${p.tenant.name})` : ''}`;
-    return S.isFreeMeter(m) ? 'freier Zähler' : `Betrieb: ${S.purposeText(m)}`;
+    return S.isFreeMeter(m) ? 'freier Zähler' : S.isAirbnbPurpose(m.purpose) ? S.purposeText(m) : `Betrieb: ${S.purposeText(m)}`;
   }
 
   // Doppelte Zählernummern in einer Arbeitsliste finden → Map(index → Meldung)
@@ -1528,8 +1531,8 @@
       const n = norm(m.number);
       if (!n) return;
       const other = S.findMeterByNumber(m.number, exclude);
-      if (other) { out.set(i, `Diese Zählernummer ist schon vergeben: ${meterOwner(other)}`); return; }
-      if (list.some((x, k) => k !== i && norm(x.number) === n)) out.set(i, 'Diese Zählernummer steht hier doppelt.');
+      if (other) { out.set(i, `Hinweis: Diese Nummer gibt es schon (${meterOwner(other)}).`); return; }
+      if (list.some((x, k) => k !== i && norm(x.number) === n)) out.set(i, 'Hinweis: Diese Nummer steht hier doppelt.');
     });
     // Sicherungen: pro Kasten jede Nummer nur einmal
     list.forEach((m, i) => {
@@ -1607,8 +1610,9 @@
   async function confirmMeterDuplicates(list, removedIds) {
     const dups = meterDuplicates(list, removedIds);
     if (!dups.size) return true;
-    const lines = [...dups.entries()].map(([i, msg]) => `• ${list[i].number}: ${msg}`).join('\n');
-    return await Ask.confirm(`Achtung, doppelte Nummer:\n${lines}\n\nTrotzdem speichern?`);
+    // doppelte Zählernummern sind erlaubt (Betreiber, 07.12.2026) – aber mit Rückfrage
+    const lines = [...dups.entries()].map(([i, msg]) => `• ${list[i].number}: ${msg.replace(/^Hinweis: /, '').replace(/ – Speichern geht trotzdem\.$/, '')}`).join('\n');
+    return await Ask.confirm(`Doppelte Zählernummer:\n${lines}\n\nTrotzdem so speichern?`, { ok: 'Ja, speichern' });
   }
 
   const Edit = {
@@ -1969,7 +1973,7 @@
 
       // Auswahl für die Zuordnung: Frei, Betriebsstrom, Parzellen (mit Mieter) – durchsuchbar
       const choices = [['f:frei', 'Frei (nicht zugeordnet)', 'frei'],
-        ...purposeOpts.map(([v, l]) => [v, `${l} (Betrieb)`, `${l} betrieb`]),
+        ...purposeOpts.map(([v, l]) => [v, S.isAirbnbPurpose(v.slice(2)) ? l : `${l} (Betrieb)`, `${l} ${S.isAirbnbPurpose(v.slice(2)) ? 'airbnb glamping bus' : 'betrieb'}`]),
         ...S.parcelsSorted().map((p) => [`p:${p.id}`, `${p.nr}${p.tenant.name ? ' – ' + p.tenant.name : ' – frei'}`, `${p.nr} ${p.tenant.name || ''} ${p.tenant.name2 || ''}`])];
       const choiceLabel = (v) => (choices.find((c) => c[0] === v) || [, ''])[1];
       const fuseText = (m) => (m.fuses || []).map((f) => f.nr).filter(Boolean).join(', ');
@@ -2118,16 +2122,19 @@
     last(t) { const l = this.list(t); return l[l.length - 1] || null; },
     liters(t) { const n = parseInt(String(t.capacity || '').replace(/\./g, '').replace(/[^\d]/g, ''), 10); return n > 0 ? n : 0; },
     days(a, b) { return (new Date(b) - new Date(a)) / 864e5; },
-    // Verbrauch in % pro Tag: 1. aus früheren Füllständen (nur Abnahmen, Nachfüllen zählt nicht),
-    // 2. sonst aus den Gaszählern der angeschlossenen Parzellen (letzte beiden Ablesungen) und der Tankgröße
+    // Verbrauch je „Heiz-Gewicht“ (HeatDays: kältere Tage zählen mehr):
+    // 1. aus den letzten beiden Füllständen mit Abnahme (Nachfüllen zählt nicht),
+    // 2. sonst aus den Gaszählern der angeschlossenen Parzellen (Monatsdurchschnitt) und der Tankgröße
     rate(t) {
       const l = this.list(t);
-      let drop = 0, days = 0;
-      for (let i = 1; i < l.length; i++) {
-        const d = this.days(l[i - 1].datum, l[i].datum);
-        if (d > 0 && l[i].prozent < l[i - 1].prozent) { drop += l[i - 1].prozent - l[i].prozent; days += d; }
+      for (let i = l.length - 1; i >= 1; i--) {
+        const a = l[i - 1], b = l[i];
+        if (b.prozent < a.prozent && this.days(a.datum, b.datum) >= 7) {
+          const units = HeatDays.sum(a.datum, b.datum);
+          if (units > 0) return { perUnit: (a.prozent - b.prozent) / units, quelle: `aus den Füllständen vom ${fmtDate(a.datum)} und ${fmtDate(b.datum)} und der Außentemperatur` };
+        }
+        if (b.prozent >= a.prozent) continue;   // Nachfüllen: davor weitersuchen
       }
-      if (days >= 14) return { perDay: drop / days, quelle: 'aus den bisherigen Füllständen' };
       const cap = this.liters(t);
       if (!cap) return null;
       let m3 = 0, any = false;
@@ -2136,19 +2143,42 @@
         if (a && a.value >= 0) { m3 += a.value / 30.44; any = true; }
       }));
       if (!any) return null;
-      return { perDay: (m3 * this.L_PER_M3 / cap) * 100, quelle: 'aus dem Verbrauch der Gaszähler' };
+      const perDay = (m3 * this.L_PER_M3 / cap) * 100;
+      return { perUnit: perDay / HeatDays.yearAvg(), quelle: 'aus dem Verbrauch der Gaszähler und der Außentemperatur (Annahme 1 m³ Gas ≈ 3,7 l Flüssiggas)' };
     },
-    // Zustand: letzter Eintrag, Schätzung für heute, Warnung
+    // erster Tag nach „from“, an dem der Füllstand (Start „level“) bei gleichbleibendem Verbrauch auf WARN fällt
+    crossDate(from, level, perUnit) {
+      if (!(perUnit > 0) || level <= this.WARN) return null;
+      let d = from;
+      for (let n = 0; n < 730; n++) {
+        d = HeatDays.addDays(d, 1);
+        level -= perUnit * HeatDays.weight(d);
+        if (level <= this.WARN) return d;
+      }
+      return null;
+    },
+    // Zustand: letzter Eintrag, Schätzung für heute, Prognose (wann ca. 30 %), Warnung
     state(t) {
       const last = this.last(t);
       if (!last) return { last: null };
       const r = this.rate(t);
-      const since = Math.max(0, this.days(last.datum, today()));
-      const est = r ? Math.max(0, last.prozent - r.perDay * since) : null;
+      const now = today();
+      const since = Math.max(0, this.days(last.datum, now));
+      const est = r ? Math.max(0, last.prozent - r.perUnit * HeatDays.sum(last.datum, now)) : null;
+      const prognose = r ? this.crossDate(last.datum, last.prozent, r.perUnit) : null;
       let warn = '';
       if (last.prozent < this.WARN) warn = `Füllstand niedrig: ${fmtNum(last.prozent)} % am ${fmtDate(last.datum)} – Gas bestellen`;
-      else if (est !== null && since >= 1 && est <= this.WARN) warn = `Füllstand prüfen: nach dem bisherigen Verbrauch jetzt ca. ${Math.round(est)} % (zuletzt ${fmtNum(last.prozent)} % am ${fmtDate(last.datum)})`;
-      return { last, est, rate: r, since, warn };
+      else if (est !== null && since >= 1 && est <= this.WARN) warn = `Bitte ablesen: geschätzt jetzt ca. ${Math.round(est)} % (zuletzt ${fmtNum(last.prozent)} % am ${fmtDate(last.datum)})`;
+      return { last, est, rate: r, since, prognose, warn };
+    },
+    // Hover-Feld auf der Map
+    tipHtml(t) {
+      const st = this.state(t);
+      if (!st.last) return `<strong>Gastank ${h(t.nr)}</strong><br>Füllstand noch nicht erfasst`;
+      return `<strong>Gastank ${h(t.nr)}</strong><br>Füllstand ${fmtNum(st.last.prozent)} % am ${fmtDate(st.last.datum)}`
+        + (st.est !== null && st.since >= 1 ? `<br>geschätzt heute: ca. <strong>${Math.round(st.est)} %</strong>` : '')
+        + (st.prognose && st.prognose > today() ? `<br>ca. ${this.WARN} % um den ${fmtDate(st.prognose)}` : '')
+        + (st.warn ? `<br><span class="warn">${h(st.warn)}</span>` : '');
     },
     warnings() {
       return S.data ? S.tanksSorted().map((t) => ({ t, st: this.state(t) })).filter((x) => x.st.warn) : [];
@@ -2168,7 +2198,9 @@
           ${st.last ? `<span class="tl-val">${fmtNum(st.last.prozent)} %</span><span class="muted small">am ${fmtDate(st.last.datum)}</span>` : '<span class="muted small">noch nicht erfasst</span>'}
           <button type="button" class="btn btn-ghost btn-sm" data-tank-level="${t.id}">${ICON.edit} Eintragen</button></div>
         ${st.last ? `<div class="tl-bar"><i style="width:${p}%"></i><b style="left:${this.WARN}%" title="${this.WARN} %"></b></div>` : ''}
-        ${st.est !== null && st.est !== undefined && st.since >= 1 ? `<div class="small muted">Geschätzt heute: ca. ${Math.round(st.est)} % <span title="Verbrauch ${st.rate.quelle}${st.rate.quelle.includes('Zähler') ? ' – Annahme 1 m³ Gas ≈ 3,7 l Flüssiggas' : ''}">(${h(st.rate.quelle)})</span></div>` : ''}
+        ${st.est !== null && st.est !== undefined && st.since >= 1 ? `<div class="small">Geschätzt heute: <strong>ca. ${Math.round(st.est)} %</strong></div>` : ''}
+        ${st.prognose && st.prognose > today() ? `<div class="small">Prognose: ca. ${this.WARN} % um den <strong>${fmtDate(st.prognose)}</strong> – dann bitte ablesen</div>` : ''}
+        ${st.rate ? `<div class="small muted">Berechnet ${h(st.rate.quelle)}.</div>` : st.last ? '<div class="small muted">Für eine Prognose fehlen noch zwei Füllstände (oder Gaszähler mit zwei Ablesungen).</div>' : ''}
         ${st.warn ? `<div class="tl-warn"><span class="warn-ico">!</span> ${h(st.warn)}</div>` : ''}
         ${hist.length > 1 ? `<details class="bx-more"><summary>Frühere Füllstände (${hist.length - 1})</summary><table class="ws-read"><tbody>${hist.slice(1).map((x) => `<tr><td>${fmtDate(x.datum)}</td><td class="num">${fmtNum(x.prozent)} %</td></tr>`).join('')}</tbody></table></details>` : ''}
       </div>`;
@@ -2193,6 +2225,7 @@
           t.fuell = (t.fuell || []).filter((x) => x.datum !== v.datum).concat([{ datum: v.datum, prozent: pz }]);
           S.save();
           toast(`Gastank ${t.nr}: ${fmtNum(pz)} % eingetragen`);
+          tankReminderCheck(); heatDaysLoad();
           renderAlarms();
         },
       });
@@ -2228,6 +2261,7 @@
         fields: [
           { name: 'date', label: 'Ablesedatum', type: 'date', value: r.date, required: true },
           { name: 'value', label: `Zählerstand (${u})`, value: String(r.value).replace('.', ','), required: true, autocomplete: 'off' },
+          { name: 'note', label: 'Notiz (optional)', value: r.note || '', autocomplete: 'off' },
         ],
         extra: `<p class="notice small" style="margin:0">Zähler <strong>${h(code)}</strong>. Dieser Stand ist bereits gespeichert –
           bitte nur ändern, wenn er falsch erfasst wurde.</p>
@@ -2237,7 +2271,11 @@
           const date = v.date, value = parseNum(v.value);
           if (!date) return this.msg('Bitte ein Ablesedatum wählen.');
           if (isNaN(value)) return this.msg('Bitte eine gültige Zahl eingeben (z. B. 15535 oder 15535,5).');
-          if (date === r.date && value === r.value) return true;   // nichts geändert
+          const note = (v.note || '').trim();
+          if (date === r.date && value === r.value) {   // Stand gleich: nur die Notiz (ohne Rückfrage)
+            if (note !== (r.note || '')) { r.note = note; S.save(); toast('Notiz gespeichert'); this.after(); }
+            return true;
+          }
           if (S.data.readings.some((x) => x !== r && x.meterId === r.meterId && x.date === date)) {
             return this.msg(`Für den ${fmtDate(date)} gibt es bei diesem Zähler schon einen Stand.`);
           }
@@ -2256,7 +2294,7 @@
             $('#dialog button[type=submit]').textContent = 'Ja, ändern';
             return false;
           }
-          r.date = date; r.value = value;
+          r.date = date; r.value = value; r.note = note;
           S.save();
           toast('Zählerstand geändert');
           this.after();
@@ -2338,7 +2376,9 @@
       if (!items.length) { toast('Keine Zähler zum Ablesen'); return; }
       let date = restore && restore.date ? restore.date : today();
       const draft = restore && restore.draft ? { ...restore.draft } : {};
-      const backup = () => { if (Object.keys(draft).length) ReadBackup.set({ fold: fold.dataset.fold, type, date, draft }); else ReadBackup.clear(); };
+      const notes = restore && restore.notes ? { ...restore.notes } : {};   // Notiz je Zähler (freiwillig)
+      const dirty = () => Object.keys(draft).length + Object.keys(notes).length > 0;
+      const backup = () => { if (dirty()) ReadBackup.set({ fold: fold.dataset.fold, type, date, draft, notes }); else ReadBackup.clear(); };
       fold.classList.add('is-reading');
       const body = $('.if-body', fold);
       const bar = document.createElement('div');
@@ -2371,9 +2411,11 @@
       };
       const fill = () => items.forEach((el) => {
         const m = S.meter(el.dataset.mid);
-        const inp = $('input', el.querySelector('.rd-in'));
+        const inp = $('input.rd-val', el.querySelector('.rd-in'));
         const prev = S.readingBefore(m.id, date, false);
         inp.value = state(m).raw;
+        const saved = state(m).saved;
+        $('input.rd-note', el).value = notes[m.id] !== undefined ? notes[m.id] : (saved && saved.note) || '';
         inp.placeholder = prev ? fmtNum(prev.value) : 'neuer Stand';
         inp.title = prev ? `Leer lassen = unverändert (${fmtNum(prev.value)} ${unit(m.type)})` : '';
         show(el, m);
@@ -2382,10 +2424,13 @@
         const m = S.meter(el.dataset.mid);
         const box = document.createElement('div');
         box.className = 'rd-in';
-        box.innerHTML = `<input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="neuer Stand" aria-label="Zählerstand ${h(S.meterCode(m) || '')}"><span class="rd-diff"></span>`;
+        box.innerHTML = `<input class="rd-val" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="neuer Stand" aria-label="Zählerstand ${h(S.meterCode(m) || '')}"><span class="rd-diff"></span>
+          <input class="rd-note" type="text" enterkeyhint="next" autocomplete="off" placeholder="Notiz (optional)" aria-label="Notiz zu ${h(S.meterCode(m) || '')}" data-1p-ignore data-lpignore="true">`;
         el.appendChild(box);
         el.classList.add('rd-row');
-        const inp = $('input', box);
+        const inp = $('input.rd-val', box);
+        const note = $('input.rd-note', box);
+        note.addEventListener('input', () => { notes[m.id] = note.value; info(); backup(); });
         ['click', 'keydown'].forEach((ev) => box.addEventListener(ev, (e) => e.stopPropagation()));
         inp.addEventListener('input', () => {
           if (inp.value.trim() === '') delete draft[m.id]; else draft[m.id] = inp.value;
@@ -2394,18 +2439,19 @@
         inp.addEventListener('keydown', (e) => {
           if (e.key !== 'Enter') return;
           e.preventDefault();
-          const all = $$('.rd-in input', fold), next = all[all.indexOf(inp) + 1];
+          const all = $$('.rd-in input.rd-val', fold), next = all[all.indexOf(inp) + 1];
           if (next) next.focus(); else inp.blur();
         });
       });
       const stop = () => { ReadBackup.clear(); this.render(root, type === 'gas' ? 'gas' : 'strom'); };
       $('input[type=date]', bar).onchange = async (e) => {
-        if (Object.keys(draft).length && !await Ask.confirm('Nicht gespeicherte Eingaben verwerfen?')) { e.target.value = date; return; }
+        if (dirty() && !await Ask.confirm('Nicht gespeicherte Eingaben verwerfen?')) { e.target.value = date; return; }
         Object.keys(draft).forEach((k) => delete draft[k]);
+        Object.keys(notes).forEach((k) => delete notes[k]);
         date = e.target.value || today(); fill(); info(); backup();
       };
       $('[data-rd-cancel]', bar).onclick = async () => {
-        if (Object.keys(draft).length && !await Ask.confirm('Nicht gespeicherte Eingaben verwerfen?')) return;
+        if (dirty() && !await Ask.confirm('Nicht gespeicherte Eingaben verwerfen?')) return;
         stop();
       };
       $('[data-rd-save]', bar).onclick = async () => {
@@ -2415,11 +2461,13 @@
         // leer gelassen (und für das Datum noch nichts gespeichert) = Stand unverändert → inaktiv
         const leer = items.map((el) => S.meter(el.dataset.mid)).filter((m) => draft[m.id] === undefined && !state(m).saved)
           .map((m) => [m.id, S.readingBefore(m.id, date, false)]).filter(([, prev]) => prev);
-        if (!entries.length && !leer.length) { stop(); return; }
+        if (!entries.length && !leer.length && !Object.keys(notes).length) { stop(); return; }
         const warn = entries.filter(([id, v]) => { const prev = S.readingBefore(id, date, false); return prev && parseNum(v) < prev.value; });
         if (!await readingConfirm(warn.length, leer.length)) return;
-        leer.forEach(([id, prev]) => S.upsertReading(id, date, prev.value));
-        entries.forEach(([id, v]) => S.upsertReading(id, date, parseNum(v)));
+        leer.forEach(([id, prev]) => S.upsertReading(id, date, prev.value, notes[id]));
+        entries.forEach(([id, v]) => S.upsertReading(id, date, parseNum(v), notes[id]));
+        // nur die Notiz geändert (Stand für das Datum schon gespeichert)
+        Object.entries(notes).forEach(([id, n]) => { const r = S.data.readings.find((x) => x.meterId === id && x.date === date); if (r && draft[id] === undefined) r.note = n.trim(); });
         S.save();
         const nAll = entries.length + leer.length;
         toast(`${nAll} ${nAll === 1 ? 'Zählerstand' : 'Zählerstände'} gespeichert${leer.length ? ` (${leer.length} unverändert)` : ''}`);
@@ -2427,7 +2475,7 @@
       };
       fill(); info();
       if (restore) toast('Nicht gespeicherte Ablesung wiederhergestellt');
-      const first = $('.rd-in input', fold);
+      const first = $('.rd-in input.rd-val', fold);
       if (first && window.matchMedia('(min-width: 861px)').matches) first.focus();
     },
     // typ: 'strom' (Stromkästen, Zähler im Haus) | 'gas' (Gastanks, Gasflaschen)
@@ -2556,11 +2604,12 @@
   const Ablesung = {
     type: 'strom', date: today(), group: 'alle', onlyOpen: false,
     draft: {}, // meterId -> string (Eingabe)
+    notes: {}, // meterId -> Notiz (freiwillig)
 
     BK: 'wch-ablesung-seite',
     backup() {
       try {
-        if (Object.keys(this.draft).length) localStorage.setItem(this.BK, JSON.stringify({ type: this.type, date: this.date, draft: this.draft }));
+        if (Object.keys(this.draft).length || Object.keys(this.notes).length) localStorage.setItem(this.BK, JSON.stringify({ type: this.type, date: this.date, draft: this.draft, notes: this.notes }));
         else localStorage.removeItem(this.BK);
       } catch (e) { /* egal */ }
     },
@@ -2569,7 +2618,7 @@
       if (!Object.keys(this.draft).length) {
         try {
           const bk = JSON.parse(localStorage.getItem(this.BK) || 'null');
-          if (bk && bk.draft && Object.keys(bk.draft).length) { this.type = bk.type; this.date = bk.date; this.draft = bk.draft; setTimeout(() => toast('Nicht gespeicherte Eingaben wiederhergestellt'), 300); }
+          if (bk && bk.draft && (Object.keys(bk.draft).length || Object.keys(bk.notes || {}).length)) { this.type = bk.type; this.date = bk.date; this.draft = bk.draft; this.notes = bk.notes || {}; setTimeout(() => toast('Nicht gespeicherte Eingaben wiederhergestellt'), 300); }
         } catch (e) { /* egal */ }
       }
       if (params.get('typ') && !Object.keys(this.draft).length) this.type = params.get('typ') === 'gas' ? 'gas' : 'strom';
@@ -2664,6 +2713,7 @@
       }).join('');
       $('#a-list').innerHTML = html || '<p class="muted" style="text-align:center;padding:20px">Keine Zähler in dieser Auswahl.</p>';
 
+      $$('#a-list input[data-note]').forEach((inp) => inp.addEventListener('input', () => { this.notes[inp.dataset.note] = inp.value; this.updatePending(); }));
       $$('#a-list input[data-meter]').forEach((inp) => {
         inp.addEventListener('input', () => {
           this.draft[inp.dataset.meter] = inp.value;
@@ -2692,6 +2742,7 @@
         <div class="prev">${st.prev ? `Vorher: <strong class="mono">${fmtNum(st.prev.value)}</strong> (${fmtDate(st.prev.date)})` : 'kein vorheriger Stand'}</div>
         <input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-meter="${m.id}" value="${h(st.raw)}" placeholder="${st.prev ? fmtNum(st.prev.value) : 'Neuer Stand'}"${st.prev ? ` title="Leer lassen = unverändert (${fmtNum(st.prev.value)} ${unit(m.type)})"` : ''} aria-label="Zählerstand ${p ? 'Parzelle ' + h(p.nr) : h(S.purposeText(m))}">
         <div class="diff">${this.diffHtml(m, st)}</div>
+        <input type="text" class="rd-note" data-note="${m.id}" value="${h(this.notes[m.id] !== undefined ? this.notes[m.id] : (st.saved && st.saved.note) || '')}" placeholder="Notiz (optional)" autocomplete="off" aria-label="Notiz" data-1p-ignore data-lpignore="true">
       </div>`;
     },
 
@@ -2731,11 +2782,13 @@
         return prev && parseNum(v) < prev.value;
       });
       const leer = this.leer();
-      if (!entries.length && !leer.length) return;
+      if (!entries.length && !leer.length && !Object.keys(this.notes).length) return;
       if (!await readingConfirm(warnings.length, leer.length)) return;
-      leer.forEach(([id, prev]) => S.upsertReading(id, this.date, prev.value));
-      entries.forEach(([id, v]) => S.upsertReading(id, this.date, parseNum(v)));
+      leer.forEach(([id, prev]) => S.upsertReading(id, this.date, prev.value, this.notes[id]));
+      entries.forEach(([id, v]) => S.upsertReading(id, this.date, parseNum(v), this.notes[id]));
+      Object.entries(this.notes).forEach(([id, n]) => { const r = S.data.readings.find((x) => x.meterId === id && x.date === this.date); if (r && this.draft[id] === undefined) r.note = n.trim(); });
       this.draft = {};
+      this.notes = {};
       S.save();
       const nAll = entries.length + leer.length;
       toast(`${nAll} ${nAll === 1 ? 'Zählerstand' : 'Zählerstände'} gespeichert${leer.length ? ` (${leer.length} unverändert)` : ''}`);
@@ -3676,7 +3729,7 @@
       return `<table class="ws-read"><tbody>${rs.map((r) => {
         const i = all.indexOf(r), prev = i > 0 ? all[i - 1] : null;
         return `<tr><td>${fmtDate(r.datum)}</td><td class="num">${fmtNum(r.stand)} m³</td><td class="num muted">${prev ? `+${fmtNum(Math.round((r.stand - prev.stand) * 100) / 100)} m³` : ''}</td>
-          ${opts.del ? `<td class="num"><button type="button" class="link-btn muted-link" data-ws-delread="${z.id}:${i}" aria-label="Zählerstand löschen" title="Zählerstand löschen">${ICON.close}</button></td>` : ''}</tr>`;
+          ${opts.del ? `<td class="num"><button type="button" class="link-btn muted-link" data-ws-delread="${z.id}:${i}" aria-label="Zählerstand löschen" title="Zählerstand löschen">${ICON.close}</button></td>` : ''}</tr>${r.notiz ? `<tr class="rd-note-row"><td colspan="${opts.del ? 4 : 3}">${h(r.notiz)}</td></tr>` : ''}`;
       }).join('')}</tbody></table>`;
     },
 
@@ -4009,12 +4062,14 @@
         fields: [
           { name: 'datum', label: 'Datum', type: 'date', value: today(), required: true },
           { name: 'stand', label: `Stand (m³)${last ? ` – zuletzt ${fmtNum(last.stand)} am ${fmtDate(last.datum)}` : ''}`, type: 'number', value: '', required: true },
+          { name: 'notiz', label: 'Notiz (optional)', value: '', autocomplete: 'off' },
         ],
         onSubmit: async (v) => {
           const stand = parseNum(v.stand);
           if (isNaN(stand)) { toast('Bitte einen Zählerstand eingeben'); return false; }
           if (last && stand < last.stand && v.datum >= last.datum && !await Ask.confirm(`Der Stand ist kleiner als der letzte (${fmtNum(last.stand)} m³). Trotzdem speichern?`)) return false;
-          z.ablesungen = z.ablesungen.filter((a) => a.datum !== v.datum).concat([{ datum: v.datum, stand }]).sort((a, b) => a.datum.localeCompare(b.datum));
+          const notiz = (v.notiz || '').trim();
+          z.ablesungen = z.ablesungen.filter((a) => a.datum !== v.datum).concat([{ datum: v.datum, stand, ...(notiz ? { notiz } : {}) }]).sort((a, b) => a.datum.localeCompare(b.datum));
           S.save();
           toast('Zählerstand gespeichert');
         },
@@ -4094,6 +4149,36 @@
 
   // Sommerwasser: Frost in der Vorhersage → einmal je Winter das To-Do „Sommerwasser abstellen“ anlegen;
   // sind alle Schächte abgestellt, wird es erledigt
+  // Gastank: Prognose sagt ca. 30 % → To-Do „Gastank … ablesen“ (feste ID je Tank und letztem Füllstand)
+  function tankReminderCheck() {
+    if (!S.data || (S.mode === 'cloud' && window.Cloud && Cloud.missing.has('todos'))) return;
+    let changed = false;
+    S.tanksSorted().forEach((t) => {
+      const st = TankLevel.state(t);
+      const id = st.last ? `gt-${t.id}-${st.last.datum}` : '';
+      // ältere Erinnerungen dieses Tanks erledigen (neuer Füllstand ist eingetragen)
+      S.data.todos.forEach((x) => {
+        if (x.id.startsWith(`gt-${t.id}-`) && x.id !== id && x.status !== 'erledigt') { x.status = 'erledigt'; x.doneAt = today(); changed = true; }
+      });
+      if (!st.last || st.last.prozent < TankLevel.WARN || st.est === null || st.since < 1 || st.est > TankLevel.WARN) return;
+      if (S.data.todos.some((x) => x.id === id)) return;
+      S.data.todos.push({
+        id, title: `Gastank ${t.nr} ablesen`, status: 'offen', targetType: 'tank', targetId: t.id, location: '',
+        deadline: today(), appointment: '', assignee: '', photos: [], calendar: '', doneAt: '', createdAt: new Date().toISOString(),
+        description: `Nach Verbrauch und Außentemperatur ist der Tank jetzt bei ca. ${Math.round(st.est)} % (zuletzt ${fmtNum(st.last.prozent)} % am ${fmtDate(st.last.datum)}).\n\nBitte den Füllstand ablesen und im Gastank-Fenster unter „Füllstand → Eintragen“ erfassen; dann wird diese Aufgabe automatisch erledigt.`,
+      });
+      changed = true;
+      toast(`Erinnerung angelegt: Gastank ${t.nr} ablesen`);
+    });
+    if (changed) S.save();
+  }
+  // Temperaturen für die Prognose besorgen (ab dem ältesten benötigten Füllstand)
+  function heatDaysLoad() {
+    if (!S.data || !window.HeatDays) return;
+    const dates = S.data.tanks.flatMap((t) => TankLevel.list(t).slice(-3).map((x) => x.datum)).sort();
+    HeatDays.ensure(dates[0] || today());
+  }
+
   function sommerwasserCheck() {
     if (!S.data || (S.mode === 'cloud' && window.Cloud && Cloud.missing.has('todos'))) return;
     if (!S.schaechte().some((o) => S.hatSommerwasser(o))) return;
@@ -4865,6 +4950,20 @@
     });
     Wetter.load();
     setInterval(() => Wetter.load(), 30 * 60000);
+    // Gastank-Prognose: Tagestemperaturen (Archiv + Vorhersage), danach Warnungen/Erinnerungen neu rechnen
+    if (window.HeatDays) {
+      HeatDays.onChange(() => {
+        tankReminderCheck();
+        renderAlarms();
+        MapView.render();
+        const sel = MapView.selected;
+        if (!$('#view-karte').hidden && sel && sel.type === 'tank') MapUI.showPanel('tank', sel.id);
+        if (!$('#view-page').hidden && location.hash.startsWith('#/technik/gas') && !$('#view-page .is-reading')) Technik.render($('#view-page'), 'gas');
+      });
+      heatDaysLoad();
+      setInterval(heatDaysLoad, 6 * 3600000);
+      tankReminderCheck();
+    }
     Feiertage.onChange(() => { if (location.hash.startsWith('#/kalender')) { Kalender.renderGrid(); Kalender.renderAgenda(); } });
     // Stromwächter (Hue): Zustand laden, alle 2 Minuten und beim Zurückkehren zur App auffrischen
     Waechter.onChange(() => {
