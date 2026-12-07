@@ -6,6 +6,7 @@ Diese Datei hält die Absprachen fest, damit jede neue Sitzung nahtlos weiterarb
 - **Nur schreiben, was stimmt (Wunsch des Betreibers, 25.11.2026):** Aussagen vor dem Abschicken prüfen – besonders
   „das geht nicht“ / „kann ich nicht“: erst nachsehen, ob es ein passendes Werkzeug gibt (z. B. neuen Chat öffnen mit
   `create_session`), bevor etwas verneint wird. Nicht Getestetes als ungetestet kennzeichnen, Vermutungen als Vermutung.
+- **Den Betreiber duzen** (so vereinbart; 07.12.2026 erinnert, weil ein neuer Chat wieder gesiezt hatte).
 - **Immer auf Deutsch antworten**, einfach und Schritt für Schritt erklären (der Betreiber ist kein Entwickler).
   Klicks in GitHub/Supabase genau beschreiben (Supabase-Oberfläche ist englisch).
 - **Änderungen immer als Pull Request** auf dem vorgegebenen Arbeitszweig; der Betreiber merged selbst
@@ -137,13 +138,11 @@ Diese Datei hält die Absprachen fest, damit jede neue Sitzung nahtlos weiterarb
   `config.js` läuft die App im lokalen Testmodus mit Demo-Daten.
 
 ## Übergabe (Stand 25.11.2026, neuer Chat)
-- Alle PRs bis #60 sind gemergt (Betreiber 07.12.: SQL-Updates 17/18 und Edge Functions „alles erledigt“); #61 (Notiz in einer Zeile) offen. Arbeitszweig `claude/plan-extras`; vor neuer Arbeit auf `origin/main` setzen – vorher prüfen, ob der letzte PR wirklich gemergt ist (07.12.2026 versehentlich einen offenen PR überschrieben).
-- Letzte Version: `?v=20261207-3` (nächste: `-4` oder neues Datum).
-- Vom Betreiber noch zu prüfen (Rückmeldung abwarten): Safari schlägt im Zuordnungsfeld (Stromkasten bearbeiten) keine Mac-Kontakte mehr vor;
-  W-11 unter W-12 auf der Map jetzt anklickbar (Schildchen kommt beim Überfahren nach vorne).
-- Offene Frage an den Betreiber: Sollen Zähler mit nur einem Stand (oder bei der letzten Ablesung gar nicht abgelesen) auch als „inaktiv“ gelten?
-  Bisher nur: letzte zwei Stände gleich.
-- Offene Fragen (25.11.2026): „15.000“ mit Punkt wird als 15 gelesen (`parseNum`: Punkt = Komma, wenn kein Komma) – als Tausenderpunkt werten?
+- Alle PRs bis #60 sind gemergt (Betreiber 07.12.: SQL-Updates 17/18 und Edge Functions „alles erledigt“); #61 (Notiz in einer Zeile) gemergt; #62 (duzen, Safari-Kontakte, Tausenderpunkt) offen. Arbeitszweig `claude/plan-extras`; vor neuer Arbeit auf `origin/main` setzen – vorher prüfen, ob der letzte PR wirklich gemergt ist (07.12.2026 versehentlich einen offenen PR überschrieben).
+- Letzte Version: `?v=20261207-4` (nächste: `-5` oder neues Datum).
+- Geklärt 07.12.2026: W-11 unter W-12 klappt. „inaktiv“ bleibt: nur wenn die letzten zwei Stände gleich sind (leer gelassen = unverändert, daher gibt es im Normalfall keinen Zähler mit nur einem Stand). „15.000“ = Tausenderpunkt (`parseNum`: ohne Komma und Punkt mit genau 3 Ziffern = Tausender; „15,000“ = 15).
+- Safari schlug weiter überall Mac-Kontakte vor, auch ungefragt → `js/kein-autofill.js` macht alle Text-/Mail-/Telefonfelder zu Suchfeldern (`type="search"`, Kennzeichen `data-no-af`, Tastatur über `inputmode`, Escape löscht nichts). Wirkung in Safari noch vom Betreiber zu bestätigen; Ersatz: Safari → Einstellungen → Automatisch ausfüllen → „Informationen aus meinen Kontakten verwenden“ aus.
+- Zählerstände von Papierlisten: per SQL-Skript im SQL Editor (Zuordnung über Zählernummer im Kasten, fehlende Zähler „frei“ mit Sicherung anlegen, Kästen NICHT anlegen – nur Hinweis; vorhandene Stände nicht überschreiben; temporäre Tabelle → bei der Supabase-Warnung „Run without RLS“). Vorher an lokaler PostgreSQL 16 (`/usr/lib/postgresql/16/bin`) testen.
 - Erinnern: Tuya-IoT-Core-Probezeit vor dem 11.12.2026 verlängern (Betreiber 07.12.: „machen wir später“; Anleitung gegeben, Tuya-Seiten aus der Sitzung nicht erreichbar) (sonst fällt die Heizungssteuerung aus). PV-Ertragsdaten: wartet auf Infos zum Wechselrichter.
 - Arbeitsweise: Vorschau (Screenshot) vor dem Bau, wenn der Betreiber „vorschau“ schreibt; Bilder per SendUserFile schicken.
   Tests mit Playwright gegen `python3 -m http.server 8000` (config.js per Route auf Testmodus umbiegen, https abbrechen);
