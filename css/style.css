@@ -1695,3 +1695,14 @@ input.is-invalid { border-color: var(--gefahr) !important; box-shadow: 0 0 0 2px
 .ask-dialog { width: min(420px, calc(100vw - 32px)); }
 .ask-text { font-size: 1rem; line-height: 1.45; }
 .ask-dialog input[name=v] { width: 100%; }
+
+/* Gastank: Hover-Feld auf der Map (letzter Füllstand, Schätzung, Prognose) */
+.leaflet-tooltip.tank-tip { padding: 9px 12px; border-radius: 10px; border: 1px solid #9fd3bb; background: #edf7f1; color: #17402f;
+  font-size: .85rem; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,.15); white-space: nowrap; }
+.leaflet-tooltip.tank-tip::before { border-top-color: #9fd3bb; }
+.leaflet-tooltip.tank-tip .warn { white-space: normal; display: inline-block; max-width: 260px; }
+
+/* Doppelte Zählernummer ist erlaubt → nur gelber Hinweis statt roter Fehlermeldung */
+.meter-edit.has-warn, .mx-row.has-warn { border-color: #e9cf8f; background: #fdf7e6; }
+.meter-edit .dup-warn, .mx-row .dup-warn { color: #8a5a00; }
+.meter-edit .dup-warn::before, .mx-row .dup-warn::before { background: #e0a526; }

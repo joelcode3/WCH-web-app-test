@@ -310,14 +310,15 @@
           const m = L.marker(toLL(t.pos), {
             icon: L.divIcon({
               className: '',
-              html: `<div class="pin pin-tank${isSel ? ' is-selected' : ''}" title="Gastank ${t.nr}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3-1-5 0-8z"/></svg><span>${escapeHtml(t.nr)}</span>${todoDot('tank', t.id)}</div>`,
+              html: `<div class="pin pin-tank${isSel ? ' is-selected' : ''}"${HOVER ? '' : ` title="Gastank ${t.nr}"`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3-1-5 0-8z"/></svg><span>${escapeHtml(t.nr)}</span>${todoDot('tank', t.id)}</div>`,
               iconSize: [50, 28],
               iconAnchor: [25, 14],
             }),
             draggable: this.editMode && !this.mode,
             zIndexOffset: isSel ? 1000 : 400,
-            title: `Gastank ${t.nr}`,
+            title: HOVER ? '' : `Gastank ${t.nr}`,
           });
+          if (HOVER && this.handlers.tankTip) m.bindTooltip(() => this.handlers.tankTip(t), { direction: 'top', offset: [0, -16], className: 'tank-tip', opacity: 1 });
           m.on('click', (e) => { if (this.mode) return; L.DomEvent.stopPropagation(e); this.handlers.onSelect('tank', t.id); });
           m.on('dragend', () => { t.pos = fromLL(m.getLatLng()); Store.save(); });
           raiseOnHover(m);

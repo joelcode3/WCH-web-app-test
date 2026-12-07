@@ -418,6 +418,7 @@
         onClear: () => { location.hash = '#/karte'; },
         onModeChange: () => this.renderModebar(),
         schachtTip: (o) => Wasser.tipHtml(o),
+        tankTip: (t) => TankLevel.tipHtml(t),
         schachtWarn: (o) => Wasser.frostOpen(o).length > 0,
       });
 
@@ -701,7 +702,7 @@
         const free = S.isFreeMeter(m);
         return `<li class="meter-item">${free ? '<span class="nr nr-sm nr-free" title="Freier Zähler">F</span>' : serviceBadge()}
           <div class="body">
-            <div class="line1">${h(S.purposeText(m))} <span class="badge">${free ? 'frei' : 'Betrieb'}</span></div>
+            <div class="line1">${h(S.purposeText(m))} <span class="badge">${free ? 'frei' : S.isAirbnbPurpose(m.purpose) ? 'airbnb' : 'Betrieb'}</span></div>
             <div class="line2"><span class="mono">${meterCodeHtml(m)}</span>${context === 'service' ? ` · ${h(S.meterPlace(m) || 'ohne Kasten')}` : ''}${S.fusesText(m) ? ` · Sich. ${h(S.fusesText(m))}` : ''} · ${lastTxt}</div>
           </div></li>`;
       }
@@ -731,6 +732,7 @@
         const avg = opts.avg ? `<div class="bx-avgcol">${this.groupAvgHtml(g.meters)}</div>` : '';
         const head = g.p ? `${nrBadge(g.p, 'nr-xs')}<strong>${h(tenantName(g.p))}</strong>`
           : S.isFreeMeter(m0) ? `<span class="nr nr-xs nr-free">F</span><strong>Frei – nicht zugeordnet</strong>`
+            : S.isAirbnbPurpose(m0.purpose) ? `<span class="nr nr-xs nr-free">A</span><strong>${h(S.purposeText(m0))}</strong>`
             : `<span class="nr nr-xs nr-free">B</span><strong>${h(S.purposeText(m0))} <span class="muted" style="font-weight:400">· Betrieb</span></strong>`;
         return `<li class="bx-group${g.p ? ' is-link' : ''}${avg ? ' has-avg' : ''}"${g.p ? ` data-goto="#/karte/parcel/${g.p.id}" tabindex="0"` : ''}>
           <div class="bx-head">${head}</div>${avg}
@@ -1516,7 +1518,7 @@
   function meterOwner(m) {
     const p = S.parcel(m.parcelId);
     if (p) return `Parzelle ${p.nr}${p.tenant.name ? ` (${p.tenant.name})` : ''}`;
-    return S.isFreeMeter(m) ? 'freier Zähler' : `Betrieb: ${S.purposeText(m)}`;
+    return S.isFreeMeter(m) ? 'freier Zähler' : S.isAirbnbPurpose(m.purpose) ? S.purposeText(m) : `Betrieb: ${S.purposeText(m)}`;
   }
 
   // Doppelte Zählernummern in einer Arbeitsliste finden → Map(index → Meldung)
@@ -1528,8 +1530,8 @@
       const n = norm(m.number);
       if (!n) return;
       const other = S.findMeterByNumber(m.number, exclude);
-      if (other) { out.set(i, `Diese Zählernummer ist schon vergeben: ${meterOwner(other)}`); return; }
-      if (list.some((x, k) => k !== i && norm(x.number) === n)) out.set(i, 'Diese Zählernummer steht hier doppelt.');
+      if (other) { out.set(i, `Hinweis: Diese Nummer gibt es schon (${meterOwner(other)}) – Speichern geht trotzdem.`); return; }
+      if (list.some((x, k) => k !== i && norm(x.number) === n)) out.set(i, 'Hinweis: Diese Nummer steht hier doppelt – Speichern geht trotzdem.');
     });
     // Sicherungen: pro Kasten jede Nummer nur einmal
     list.forEach((m, i) => {
@@ -1607,8 +1609,10 @@
   async function confirmMeterDuplicates(list, removedIds) {
     const dups = meterDuplicates(list, removedIds);
     if (!dups.size) return true;
-    const lines = [...dups.entries()].map(([i, msg]) => `• ${list[i].number}: ${msg}`).join('\n');
-    return await Ask.confirm(`Achtung, doppelte Nummer:\n${lines}\n\nTrotzdem speichern?`);
+    // doppelte Zählernummern sind erlaubt (Betreiber, 07.12.2026) – nur kurzer Hinweis, keine Rückfrage
+    const nums = [...new Set([...dups.keys()].map((i) => list[i].number).filter(Boolean))];
+    if (nums.length) setTimeout(() => toast(`Hinweis: Nummer ${nums.join(', ')} kommt mehrfach vor`), 400);
+    return true;
   }
 
   const Edit = {
@@ -1969,7 +1973,7 @@
 
       // Auswahl für die Zuordnung: Frei, Betriebsstrom, Parzellen (mit Mieter) – durchsuchbar
       const choices = [['f:frei', 'Frei (nicht zugeordnet)', 'frei'],
-        ...purposeOpts.map(([v, l]) => [v, `${l} (Betrieb)`, `${l} betrieb`]),
+        ...purposeOpts.map(([v, l]) => [v, S.isAirbnbPurpose(v.slice(2)) ? l : `${l} (Betrieb)`, `${l} ${S.isAirbnbPurpose(v.slice(2)) ? 'airbnb glamping bus' : 'betrieb'}`]),
         ...S.parcelsSorted().map((p) => [`p:${p.id}`, `${p.nr}${p.tenant.name ? ' – ' + p.tenant.name : ' – frei'}`, `${p.nr} ${p.tenant.name || ''} ${p.tenant.name2 || ''}`])];
       const choiceLabel = (v) => (choices.find((c) => c[0] === v) || [, ''])[1];
       const fuseText = (m) => (m.fuses || []).map((f) => f.nr).filter(Boolean).join(', ');
@@ -2118,16 +2122,19 @@
     last(t) { const l = this.list(t); return l[l.length - 1] || null; },
     liters(t) { const n = parseInt(String(t.capacity || '').replace(/\./g, '').replace(/[^\d]/g, ''), 10); return n > 0 ? n : 0; },
     days(a, b) { return (new Date(b) - new Date(a)) / 864e5; },
-    // Verbrauch in % pro Tag: 1. aus früheren Füllständen (nur Abnahmen, Nachfüllen zählt nicht),
-    // 2. sonst aus den Gaszählern der angeschlossenen Parzellen (letzte beiden Ablesungen) und der Tankgröße
+    // Verbrauch je „Heiz-Gewicht“ (HeatDays: kältere Tage zählen mehr):
+    // 1. aus den letzten beiden Füllständen mit Abnahme (Nachfüllen zählt nicht),
+    // 2. sonst aus den Gaszählern der angeschlossenen Parzellen (Monatsdurchschnitt) und der Tankgröße
     rate(t) {
       const l = this.list(t);
-      let drop = 0, days = 0;
-      for (let i = 1; i < l.length; i++) {
-        const d = this.days(l[i - 1].datum, l[i].datum);
-        if (d > 0 && l[i].prozent < l[i - 1].prozent) { drop += l[i - 1].prozent - l[i].prozent; days += d; }
+      for (let i = l.length - 1; i >= 1; i--) {
+        const a = l[i - 1], b = l[i];
+        if (b.prozent < a.prozent && this.days(a.datum, b.datum) >= 7) {
+          const units = HeatDays.sum(a.datum, b.datum);
+          if (units > 0) return { perUnit: (a.prozent - b.prozent) / units, quelle: `aus den Füllständen vom ${fmtDate(a.datum)} und ${fmtDate(b.datum)} und der Außentemperatur` };
+        }
+        if (b.prozent >= a.prozent) continue;   // Nachfüllen: davor weitersuchen
       }
-      if (days >= 14) return { perDay: drop / days, quelle: 'aus den bisherigen Füllständen' };
       const cap = this.liters(t);
       if (!cap) return null;
       let m3 = 0, any = false;
@@ -2136,19 +2143,42 @@
         if (a && a.value >= 0) { m3 += a.value / 30.44; any = true; }
       }));
       if (!any) return null;
-      return { perDay: (m3 * this.L_PER_M3 / cap) * 100, quelle: 'aus dem Verbrauch der Gaszähler' };
+      const perDay = (m3 * this.L_PER_M3 / cap) * 100;
+      return { perUnit: perDay / HeatDays.yearAvg(), quelle: 'aus dem Verbrauch der Gaszähler und der Außentemperatur (Annahme 1 m³ Gas ≈ 3,7 l Flüssiggas)' };
     },
-    // Zustand: letzter Eintrag, Schätzung für heute, Warnung
+    // erster Tag nach „from“, an dem der Füllstand (Start „level“) bei gleichbleibendem Verbrauch auf WARN fällt
+    crossDate(from, level, perUnit) {
+      if (!(perUnit > 0) || level <= this.WARN) return null;
+      let d = from;
+      for (let n = 0; n < 730; n++) {
+        d = HeatDays.addDays(d, 1);
+        level -= perUnit * HeatDays.weight(d);
+        if (level <= this.WARN) return d;
+      }
+      return null;
+    },
+    // Zustand: letzter Eintrag, Schätzung für heute, Prognose (wann ca. 30 %), Warnung
     state(t) {
       const last = this.last(t);
       if (!last) return { last: null };
       const r = this.rate(t);
-      const since = Math.max(0, this.days(last.datum, today()));
-      const est = r ? Math.max(0, last.prozent - r.perDay * since) : null;
+      const now = today();
+      const since = Math.max(0, this.days(last.datum, now));
+      const est = r ? Math.max(0, last.prozent - r.perUnit * HeatDays.sum(last.datum, now)) : null;
+      const prognose = r ? this.crossDate(last.datum, last.prozent, r.perUnit) : null;
       let warn = '';
       if (last.prozent < this.WARN) warn = `Füllstand niedrig: ${fmtNum(last.prozent)} % am ${fmtDate(last.datum)} – Gas bestellen`;
-      else if (est !== null && since >= 1 && est <= this.WARN) warn = `Füllstand prüfen: nach dem bisherigen Verbrauch jetzt ca. ${Math.round(est)} % (zuletzt ${fmtNum(last.prozent)} % am ${fmtDate(last.datum)})`;
-      return { last, est, rate: r, since, warn };
+      else if (est !== null && since >= 1 && est <= this.WARN) warn = `Bitte ablesen: geschätzt jetzt ca. ${Math.round(est)} % (zuletzt ${fmtNum(last.prozent)} % am ${fmtDate(last.datum)})`;
+      return { last, est, rate: r, since, prognose, warn };
+    },
+    // Hover-Feld auf der Map
+    tipHtml(t) {
+      const st = this.state(t);
+      if (!st.last) return `<strong>Gastank ${h(t.nr)}</strong><br>Füllstand noch nicht erfasst`;
+      return `<strong>Gastank ${h(t.nr)}</strong><br>Füllstand ${fmtNum(st.last.prozent)} % am ${fmtDate(st.last.datum)}`
+        + (st.est !== null && st.since >= 1 ? `<br>geschätzt heute: ca. <strong>${Math.round(st.est)} %</strong>` : '')
+        + (st.prognose && st.prognose > today() ? `<br>ca. ${this.WARN} % um den ${fmtDate(st.prognose)}` : '')
+        + (st.warn ? `<br><span class="warn">${h(st.warn)}</span>` : '');
     },
     warnings() {
       return S.data ? S.tanksSorted().map((t) => ({ t, st: this.state(t) })).filter((x) => x.st.warn) : [];
@@ -2168,7 +2198,9 @@
           ${st.last ? `<span class="tl-val">${fmtNum(st.last.prozent)} %</span><span class="muted small">am ${fmtDate(st.last.datum)}</span>` : '<span class="muted small">noch nicht erfasst</span>'}
           <button type="button" class="btn btn-ghost btn-sm" data-tank-level="${t.id}">${ICON.edit} Eintragen</button></div>
         ${st.last ? `<div class="tl-bar"><i style="width:${p}%"></i><b style="left:${this.WARN}%" title="${this.WARN} %"></b></div>` : ''}
-        ${st.est !== null && st.est !== undefined && st.since >= 1 ? `<div class="small muted">Geschätzt heute: ca. ${Math.round(st.est)} % <span title="Verbrauch ${st.rate.quelle}${st.rate.quelle.includes('Zähler') ? ' – Annahme 1 m³ Gas ≈ 3,7 l Flüssiggas' : ''}">(${h(st.rate.quelle)})</span></div>` : ''}
+        ${st.est !== null && st.est !== undefined && st.since >= 1 ? `<div class="small">Geschätzt heute: <strong>ca. ${Math.round(st.est)} %</strong></div>` : ''}
+        ${st.prognose && st.prognose > today() ? `<div class="small">Prognose: ca. ${this.WARN} % um den <strong>${fmtDate(st.prognose)}</strong> – dann bitte ablesen</div>` : ''}
+        ${st.rate ? `<div class="small muted">Berechnet ${h(st.rate.quelle)}.</div>` : st.last ? '<div class="small muted">Für eine Prognose fehlen noch zwei Füllstände (oder Gaszähler mit zwei Ablesungen).</div>' : ''}
         ${st.warn ? `<div class="tl-warn"><span class="warn-ico">!</span> ${h(st.warn)}</div>` : ''}
         ${hist.length > 1 ? `<details class="bx-more"><summary>Frühere Füllstände (${hist.length - 1})</summary><table class="ws-read"><tbody>${hist.slice(1).map((x) => `<tr><td>${fmtDate(x.datum)}</td><td class="num">${fmtNum(x.prozent)} %</td></tr>`).join('')}</tbody></table></details>` : ''}
       </div>`;
@@ -2193,6 +2225,7 @@
           t.fuell = (t.fuell || []).filter((x) => x.datum !== v.datum).concat([{ datum: v.datum, prozent: pz }]);
           S.save();
           toast(`Gastank ${t.nr}: ${fmtNum(pz)} % eingetragen`);
+          tankReminderCheck(); heatDaysLoad();
           renderAlarms();
         },
       });
@@ -4094,6 +4127,36 @@
 
   // Sommerwasser: Frost in der Vorhersage → einmal je Winter das To-Do „Sommerwasser abstellen“ anlegen;
   // sind alle Schächte abgestellt, wird es erledigt
+  // Gastank: Prognose sagt ca. 30 % → To-Do „Gastank … ablesen“ (feste ID je Tank und letztem Füllstand)
+  function tankReminderCheck() {
+    if (!S.data || (S.mode === 'cloud' && window.Cloud && Cloud.missing.has('todos'))) return;
+    let changed = false;
+    S.tanksSorted().forEach((t) => {
+      const st = TankLevel.state(t);
+      const id = st.last ? `gt-${t.id}-${st.last.datum}` : '';
+      // ältere Erinnerungen dieses Tanks erledigen (neuer Füllstand ist eingetragen)
+      S.data.todos.forEach((x) => {
+        if (x.id.startsWith(`gt-${t.id}-`) && x.id !== id && x.status !== 'erledigt') { x.status = 'erledigt'; x.doneAt = today(); changed = true; }
+      });
+      if (!st.last || st.last.prozent < TankLevel.WARN || st.est === null || st.since < 1 || st.est > TankLevel.WARN) return;
+      if (S.data.todos.some((x) => x.id === id)) return;
+      S.data.todos.push({
+        id, title: `Gastank ${t.nr} ablesen`, status: 'offen', targetType: 'tank', targetId: t.id, location: '',
+        deadline: today(), appointment: '', assignee: '', photos: [], calendar: '', doneAt: '', createdAt: new Date().toISOString(),
+        description: `Nach Verbrauch und Außentemperatur ist der Tank jetzt bei ca. ${Math.round(st.est)} % (zuletzt ${fmtNum(st.last.prozent)} % am ${fmtDate(st.last.datum)}).\n\nBitte den Füllstand ablesen und im Gastank-Fenster unter „Füllstand → Eintragen“ erfassen; dann wird diese Aufgabe automatisch erledigt.`,
+      });
+      changed = true;
+      toast(`Erinnerung angelegt: Gastank ${t.nr} ablesen`);
+    });
+    if (changed) S.save();
+  }
+  // Temperaturen für die Prognose besorgen (ab dem ältesten benötigten Füllstand)
+  function heatDaysLoad() {
+    if (!S.data || !window.HeatDays) return;
+    const dates = S.data.tanks.flatMap((t) => TankLevel.list(t).slice(-3).map((x) => x.datum)).sort();
+    HeatDays.ensure(dates[0] || today());
+  }
+
   function sommerwasserCheck() {
     if (!S.data || (S.mode === 'cloud' && window.Cloud && Cloud.missing.has('todos'))) return;
     if (!S.schaechte().some((o) => S.hatSommerwasser(o))) return;
@@ -4865,6 +4928,20 @@
     });
     Wetter.load();
     setInterval(() => Wetter.load(), 30 * 60000);
+    // Gastank-Prognose: Tagestemperaturen (Archiv + Vorhersage), danach Warnungen/Erinnerungen neu rechnen
+    if (window.HeatDays) {
+      HeatDays.onChange(() => {
+        tankReminderCheck();
+        renderAlarms();
+        MapView.render();
+        const sel = MapView.selected;
+        if (!$('#view-karte').hidden && sel && sel.type === 'tank') MapUI.showPanel('tank', sel.id);
+        if (!$('#view-page').hidden && location.hash.startsWith('#/technik/gas') && !$('#view-page .is-reading')) Technik.render($('#view-page'), 'gas');
+      });
+      heatDaysLoad();
+      setInterval(heatDaysLoad, 6 * 3600000);
+      tankReminderCheck();
+    }
     Feiertage.onChange(() => { if (location.hash.startsWith('#/kalender')) { Kalender.renderGrid(); Kalender.renderAgenda(); } });
     // Stromwächter (Hue): Zustand laden, alle 2 Minuten und beim Zurückkehren zur App auffrischen
     Waechter.onChange(() => {

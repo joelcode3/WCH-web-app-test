@@ -35,6 +35,8 @@
     camper:    'Camperstrom',
     rezeption: 'Rezeption / Gebäude',
     sonstiges: 'Sonstiger Betrieb',
+    airbnb_glamping: 'airbnb – Glamping',
+    airbnb_busse: 'airbnb – Busse',
   };
 
   const GAS = {
@@ -814,6 +816,7 @@
     },
     serviceMeters() { return this.sortMeters(this.data.meters.filter((m) => !this.parcel(m.parcelId))); },
     isService(m) { return !this.parcel(m.parcelId); },
+    isAirbnbPurpose(p) { return String(p || '').startsWith('airbnb_'); },
     // "Betrieb: Sanitäranlagen – Sanitärgebäude"
     // freier Zähler: im Kasten, aber (noch) keiner Parzelle und keinem Betrieb zugeordnet
     isFreeMeter: (m) => m.purpose === 'frei' && !m.parcelId,
