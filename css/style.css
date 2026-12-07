@@ -1749,3 +1749,7 @@ input.is-invalid { border-color: var(--gefahr) !important; box-shadow: 0 0 0 2px
   .reading-row { grid-template-columns: auto minmax(0, 1.3fr) minmax(0, 1fr) 140px 100px minmax(170px, 1.1fr); }
   .reading-row input.rd-note { grid-column: auto; }
 }
+
+/* Textfelder als Suchfelder (js/kein-autofill.js, gegen Safari-Kontaktvorschläge): wie normale Felder aussehen */
+input[data-no-af] { -webkit-appearance: none; appearance: none; }
+input[data-no-af]::-webkit-search-cancel-button, input[data-no-af]::-webkit-search-decoration { -webkit-appearance: none; display: none; }

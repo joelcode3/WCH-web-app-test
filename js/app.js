@@ -22,8 +22,10 @@
     if (str === null || str === undefined) return NaN;
     const s = String(str).trim().replace(/\s/g, '');
     if (!s) return NaN;
-    // "12.345,6" oder "12345,6" oder "12345.6"
-    const norm = s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s;
+    // "12.345,6" / "12345,6" → Komma = Dezimalzeichen; ohne Komma: "15.000" / "1.234.567" = Tausenderpunkte
+    // (Punkt mit genau drei Ziffern dahinter, Betreiber 07.12.2026), sonst Punkt als Dezimalzeichen ("12345.6")
+    const norm = s.includes(',') ? s.replace(/\./g, '').replace(',', '.')
+      : /^[+-]?\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s;
     return Number(norm);
   };
 
