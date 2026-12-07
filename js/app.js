@@ -794,17 +794,18 @@
       const older = opts.more && !inaktiv ? all.slice(0, Math.max(0, all.length - n)).reverse() : [];
       const ed = (r) => (opts.edit ? `<td class="rd-ed"><button type="button" class="rd-edit" data-edit-read="${r.id}" title="Zählerstand bearbeiten" aria-label="Zählerstand vom ${fmtDate(r.date)} bearbeiten">${ICON.edit}</button></td>` : '');
       const tcls = `ws-read${opts.edit ? ' is-edit' : ''}`;
+      const noteRow = (r) => (r.note ? `<tr class="rd-note-row"><td colspan="${opts.edit ? 4 : 3}">${BICO.note || ''}${h(r.note)}</td></tr>` : '');
       const reads = rs.length ? `<table class="${tcls}"><tbody>${rs.map((r) => {
         const i = all.indexOf(r), prev = i > 0 ? all[i - 1] : null;
-        return `<tr><td>${fmtDate(r.date)}</td><td class="num">${fmtNum(r.value)} ${unit(m.type)}</td><td class="num muted">${inaktiv ? inaktivTag('in-table') : prev ? fmtDiff(r.value - prev.value, m.type) : ''}</td>${ed(r)}</tr>`;
+        return `<tr><td>${fmtDate(r.date)}</td><td class="num">${fmtNum(r.value)} ${unit(m.type)}</td><td class="num muted">${inaktiv ? inaktivTag('in-table') : prev ? fmtDiff(r.value - prev.value, m.type) : ''}</td>${ed(r)}</tr>${noteRow(r)}`;
       }).join('')}</tbody></table>` : '<p class="muted small" style="margin:4px 0 0">Noch kein Zählerstand.</p>';
       const last = all[all.length - 1];
       const body = opts.reads === false ? ''
         : n === 0
-        ? `<div class="bx-info bx-lastline">${last ? `<strong>${fmtNum(last.value)} ${unit(m.type)}</strong> <span class="muted">· ${fmtDate(last.date)}</span>` : '<span class="muted">Noch kein Zählerstand.</span>'}</div>`
+        ? `<div class="bx-info bx-lastline">${last ? `<strong>${fmtNum(last.value)} ${unit(m.type)}</strong> <span class="muted">· ${fmtDate(last.date)}</span>${last.note ? ` <span class="muted">· ${h(last.note)}</span>` : ''}` : '<span class="muted">Noch kein Zählerstand.</span>'}</div>`
         : reads + (older.length ? `<details class="bx-more"><summary>Ältere Stände (${older.length})</summary><table class="${tcls}"><tbody>${older.map((r) => {
           const i = all.indexOf(r), prev = i > 0 ? all[i - 1] : null;
-          return `<tr><td>${fmtDate(r.date)}</td><td class="num">${fmtNum(r.value)} ${unit(m.type)}</td><td class="num muted">${prev ? fmtDiff(r.value - prev.value, m.type) : ''}</td>${ed(r)}</tr>`;
+          return `<tr><td>${fmtDate(r.date)}</td><td class="num">${fmtNum(r.value)} ${unit(m.type)}</td><td class="num muted">${prev ? fmtDiff(r.value - prev.value, m.type) : ''}</td>${ed(r)}</tr>${noteRow(r)}`;
         }).join('')}</tbody></table></details>` : '');
       return `<div class="bx-meter${m.type === 'gas' ? ' is-gas' : ''}${inaktiv ? ' is-inaktiv' : ''}" data-mid="${m.id}">
         <div class="bx-code">${BICO.meter}<strong class="mono">${meterCodeHtml(m, 'ohne Nummer')}</strong>${this.meterWarnHtml(m)}${fuse ? `<span class="bx-fuse">${BICO.fuse}${h(fuse)}</span>` : ''}${inaktiv ? inaktivTag(opts.reads !== false && n !== 0 ? 'has-tbl' : '') : ''}</div>
@@ -1530,8 +1531,8 @@
       const n = norm(m.number);
       if (!n) return;
       const other = S.findMeterByNumber(m.number, exclude);
-      if (other) { out.set(i, `Hinweis: Diese Nummer gibt es schon (${meterOwner(other)}) – Speichern geht trotzdem.`); return; }
-      if (list.some((x, k) => k !== i && norm(x.number) === n)) out.set(i, 'Hinweis: Diese Nummer steht hier doppelt – Speichern geht trotzdem.');
+      if (other) { out.set(i, `Hinweis: Diese Nummer gibt es schon (${meterOwner(other)}).`); return; }
+      if (list.some((x, k) => k !== i && norm(x.number) === n)) out.set(i, 'Hinweis: Diese Nummer steht hier doppelt.');
     });
     // Sicherungen: pro Kasten jede Nummer nur einmal
     list.forEach((m, i) => {
@@ -1609,10 +1610,9 @@
   async function confirmMeterDuplicates(list, removedIds) {
     const dups = meterDuplicates(list, removedIds);
     if (!dups.size) return true;
-    // doppelte Zählernummern sind erlaubt (Betreiber, 07.12.2026) – nur kurzer Hinweis, keine Rückfrage
-    const nums = [...new Set([...dups.keys()].map((i) => list[i].number).filter(Boolean))];
-    if (nums.length) setTimeout(() => toast(`Hinweis: Nummer ${nums.join(', ')} kommt mehrfach vor`), 400);
-    return true;
+    // doppelte Zählernummern sind erlaubt (Betreiber, 07.12.2026) – aber mit Rückfrage
+    const lines = [...dups.entries()].map(([i, msg]) => `• ${list[i].number}: ${msg.replace(/^Hinweis: /, '').replace(/ – Speichern geht trotzdem\.$/, '')}`).join('\n');
+    return await Ask.confirm(`Doppelte Zählernummer:\n${lines}\n\nTrotzdem so speichern?`, { ok: 'Ja, speichern' });
   }
 
   const Edit = {
@@ -2261,6 +2261,7 @@
         fields: [
           { name: 'date', label: 'Ablesedatum', type: 'date', value: r.date, required: true },
           { name: 'value', label: `Zählerstand (${u})`, value: String(r.value).replace('.', ','), required: true, autocomplete: 'off' },
+          { name: 'note', label: 'Notiz (optional)', value: r.note || '', autocomplete: 'off' },
         ],
         extra: `<p class="notice small" style="margin:0">Zähler <strong>${h(code)}</strong>. Dieser Stand ist bereits gespeichert –
           bitte nur ändern, wenn er falsch erfasst wurde.</p>
@@ -2270,7 +2271,11 @@
           const date = v.date, value = parseNum(v.value);
           if (!date) return this.msg('Bitte ein Ablesedatum wählen.');
           if (isNaN(value)) return this.msg('Bitte eine gültige Zahl eingeben (z. B. 15535 oder 15535,5).');
-          if (date === r.date && value === r.value) return true;   // nichts geändert
+          const note = (v.note || '').trim();
+          if (date === r.date && value === r.value) {   // Stand gleich: nur die Notiz (ohne Rückfrage)
+            if (note !== (r.note || '')) { r.note = note; S.save(); toast('Notiz gespeichert'); this.after(); }
+            return true;
+          }
           if (S.data.readings.some((x) => x !== r && x.meterId === r.meterId && x.date === date)) {
             return this.msg(`Für den ${fmtDate(date)} gibt es bei diesem Zähler schon einen Stand.`);
           }
@@ -2289,7 +2294,7 @@
             $('#dialog button[type=submit]').textContent = 'Ja, ändern';
             return false;
           }
-          r.date = date; r.value = value;
+          r.date = date; r.value = value; r.note = note;
           S.save();
           toast('Zählerstand geändert');
           this.after();
@@ -2371,7 +2376,9 @@
       if (!items.length) { toast('Keine Zähler zum Ablesen'); return; }
       let date = restore && restore.date ? restore.date : today();
       const draft = restore && restore.draft ? { ...restore.draft } : {};
-      const backup = () => { if (Object.keys(draft).length) ReadBackup.set({ fold: fold.dataset.fold, type, date, draft }); else ReadBackup.clear(); };
+      const notes = restore && restore.notes ? { ...restore.notes } : {};   // Notiz je Zähler (freiwillig)
+      const dirty = () => Object.keys(draft).length + Object.keys(notes).length > 0;
+      const backup = () => { if (dirty()) ReadBackup.set({ fold: fold.dataset.fold, type, date, draft, notes }); else ReadBackup.clear(); };
       fold.classList.add('is-reading');
       const body = $('.if-body', fold);
       const bar = document.createElement('div');
@@ -2404,9 +2411,11 @@
       };
       const fill = () => items.forEach((el) => {
         const m = S.meter(el.dataset.mid);
-        const inp = $('input', el.querySelector('.rd-in'));
+        const inp = $('input.rd-val', el.querySelector('.rd-in'));
         const prev = S.readingBefore(m.id, date, false);
         inp.value = state(m).raw;
+        const saved = state(m).saved;
+        $('input.rd-note', el).value = notes[m.id] !== undefined ? notes[m.id] : (saved && saved.note) || '';
         inp.placeholder = prev ? fmtNum(prev.value) : 'neuer Stand';
         inp.title = prev ? `Leer lassen = unverändert (${fmtNum(prev.value)} ${unit(m.type)})` : '';
         show(el, m);
@@ -2415,10 +2424,13 @@
         const m = S.meter(el.dataset.mid);
         const box = document.createElement('div');
         box.className = 'rd-in';
-        box.innerHTML = `<input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="neuer Stand" aria-label="Zählerstand ${h(S.meterCode(m) || '')}"><span class="rd-diff"></span>`;
+        box.innerHTML = `<input class="rd-val" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="neuer Stand" aria-label="Zählerstand ${h(S.meterCode(m) || '')}"><span class="rd-diff"></span>
+          <input class="rd-note" type="text" enterkeyhint="next" autocomplete="off" placeholder="Notiz (optional)" aria-label="Notiz zu ${h(S.meterCode(m) || '')}" data-1p-ignore data-lpignore="true">`;
         el.appendChild(box);
         el.classList.add('rd-row');
-        const inp = $('input', box);
+        const inp = $('input.rd-val', box);
+        const note = $('input.rd-note', box);
+        note.addEventListener('input', () => { notes[m.id] = note.value; info(); backup(); });
         ['click', 'keydown'].forEach((ev) => box.addEventListener(ev, (e) => e.stopPropagation()));
         inp.addEventListener('input', () => {
           if (inp.value.trim() === '') delete draft[m.id]; else draft[m.id] = inp.value;
@@ -2427,18 +2439,19 @@
         inp.addEventListener('keydown', (e) => {
           if (e.key !== 'Enter') return;
           e.preventDefault();
-          const all = $$('.rd-in input', fold), next = all[all.indexOf(inp) + 1];
+          const all = $$('.rd-in input.rd-val', fold), next = all[all.indexOf(inp) + 1];
           if (next) next.focus(); else inp.blur();
         });
       });
       const stop = () => { ReadBackup.clear(); this.render(root, type === 'gas' ? 'gas' : 'strom'); };
       $('input[type=date]', bar).onchange = async (e) => {
-        if (Object.keys(draft).length && !await Ask.confirm('Nicht gespeicherte Eingaben verwerfen?')) { e.target.value = date; return; }
+        if (dirty() && !await Ask.confirm('Nicht gespeicherte Eingaben verwerfen?')) { e.target.value = date; return; }
         Object.keys(draft).forEach((k) => delete draft[k]);
+        Object.keys(notes).forEach((k) => delete notes[k]);
         date = e.target.value || today(); fill(); info(); backup();
       };
       $('[data-rd-cancel]', bar).onclick = async () => {
-        if (Object.keys(draft).length && !await Ask.confirm('Nicht gespeicherte Eingaben verwerfen?')) return;
+        if (dirty() && !await Ask.confirm('Nicht gespeicherte Eingaben verwerfen?')) return;
         stop();
       };
       $('[data-rd-save]', bar).onclick = async () => {
@@ -2448,11 +2461,13 @@
         // leer gelassen (und für das Datum noch nichts gespeichert) = Stand unverändert → inaktiv
         const leer = items.map((el) => S.meter(el.dataset.mid)).filter((m) => draft[m.id] === undefined && !state(m).saved)
           .map((m) => [m.id, S.readingBefore(m.id, date, false)]).filter(([, prev]) => prev);
-        if (!entries.length && !leer.length) { stop(); return; }
+        if (!entries.length && !leer.length && !Object.keys(notes).length) { stop(); return; }
         const warn = entries.filter(([id, v]) => { const prev = S.readingBefore(id, date, false); return prev && parseNum(v) < prev.value; });
         if (!await readingConfirm(warn.length, leer.length)) return;
-        leer.forEach(([id, prev]) => S.upsertReading(id, date, prev.value));
-        entries.forEach(([id, v]) => S.upsertReading(id, date, parseNum(v)));
+        leer.forEach(([id, prev]) => S.upsertReading(id, date, prev.value, notes[id]));
+        entries.forEach(([id, v]) => S.upsertReading(id, date, parseNum(v), notes[id]));
+        // nur die Notiz geändert (Stand für das Datum schon gespeichert)
+        Object.entries(notes).forEach(([id, n]) => { const r = S.data.readings.find((x) => x.meterId === id && x.date === date); if (r && draft[id] === undefined) r.note = n.trim(); });
         S.save();
         const nAll = entries.length + leer.length;
         toast(`${nAll} ${nAll === 1 ? 'Zählerstand' : 'Zählerstände'} gespeichert${leer.length ? ` (${leer.length} unverändert)` : ''}`);
@@ -2460,7 +2475,7 @@
       };
       fill(); info();
       if (restore) toast('Nicht gespeicherte Ablesung wiederhergestellt');
-      const first = $('.rd-in input', fold);
+      const first = $('.rd-in input.rd-val', fold);
       if (first && window.matchMedia('(min-width: 861px)').matches) first.focus();
     },
     // typ: 'strom' (Stromkästen, Zähler im Haus) | 'gas' (Gastanks, Gasflaschen)
@@ -2589,11 +2604,12 @@
   const Ablesung = {
     type: 'strom', date: today(), group: 'alle', onlyOpen: false,
     draft: {}, // meterId -> string (Eingabe)
+    notes: {}, // meterId -> Notiz (freiwillig)
 
     BK: 'wch-ablesung-seite',
     backup() {
       try {
-        if (Object.keys(this.draft).length) localStorage.setItem(this.BK, JSON.stringify({ type: this.type, date: this.date, draft: this.draft }));
+        if (Object.keys(this.draft).length || Object.keys(this.notes).length) localStorage.setItem(this.BK, JSON.stringify({ type: this.type, date: this.date, draft: this.draft, notes: this.notes }));
         else localStorage.removeItem(this.BK);
       } catch (e) { /* egal */ }
     },
@@ -2602,7 +2618,7 @@
       if (!Object.keys(this.draft).length) {
         try {
           const bk = JSON.parse(localStorage.getItem(this.BK) || 'null');
-          if (bk && bk.draft && Object.keys(bk.draft).length) { this.type = bk.type; this.date = bk.date; this.draft = bk.draft; setTimeout(() => toast('Nicht gespeicherte Eingaben wiederhergestellt'), 300); }
+          if (bk && bk.draft && (Object.keys(bk.draft).length || Object.keys(bk.notes || {}).length)) { this.type = bk.type; this.date = bk.date; this.draft = bk.draft; this.notes = bk.notes || {}; setTimeout(() => toast('Nicht gespeicherte Eingaben wiederhergestellt'), 300); }
         } catch (e) { /* egal */ }
       }
       if (params.get('typ') && !Object.keys(this.draft).length) this.type = params.get('typ') === 'gas' ? 'gas' : 'strom';
@@ -2697,6 +2713,7 @@
       }).join('');
       $('#a-list').innerHTML = html || '<p class="muted" style="text-align:center;padding:20px">Keine Zähler in dieser Auswahl.</p>';
 
+      $$('#a-list input[data-note]').forEach((inp) => inp.addEventListener('input', () => { this.notes[inp.dataset.note] = inp.value; this.updatePending(); }));
       $$('#a-list input[data-meter]').forEach((inp) => {
         inp.addEventListener('input', () => {
           this.draft[inp.dataset.meter] = inp.value;
@@ -2725,6 +2742,7 @@
         <div class="prev">${st.prev ? `Vorher: <strong class="mono">${fmtNum(st.prev.value)}</strong> (${fmtDate(st.prev.date)})` : 'kein vorheriger Stand'}</div>
         <input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-meter="${m.id}" value="${h(st.raw)}" placeholder="${st.prev ? fmtNum(st.prev.value) : 'Neuer Stand'}"${st.prev ? ` title="Leer lassen = unverändert (${fmtNum(st.prev.value)} ${unit(m.type)})"` : ''} aria-label="Zählerstand ${p ? 'Parzelle ' + h(p.nr) : h(S.purposeText(m))}">
         <div class="diff">${this.diffHtml(m, st)}</div>
+        <input type="text" class="rd-note" data-note="${m.id}" value="${h(this.notes[m.id] !== undefined ? this.notes[m.id] : (st.saved && st.saved.note) || '')}" placeholder="Notiz (optional)" autocomplete="off" aria-label="Notiz" data-1p-ignore data-lpignore="true">
       </div>`;
     },
 
@@ -2764,11 +2782,13 @@
         return prev && parseNum(v) < prev.value;
       });
       const leer = this.leer();
-      if (!entries.length && !leer.length) return;
+      if (!entries.length && !leer.length && !Object.keys(this.notes).length) return;
       if (!await readingConfirm(warnings.length, leer.length)) return;
-      leer.forEach(([id, prev]) => S.upsertReading(id, this.date, prev.value));
-      entries.forEach(([id, v]) => S.upsertReading(id, this.date, parseNum(v)));
+      leer.forEach(([id, prev]) => S.upsertReading(id, this.date, prev.value, this.notes[id]));
+      entries.forEach(([id, v]) => S.upsertReading(id, this.date, parseNum(v), this.notes[id]));
+      Object.entries(this.notes).forEach(([id, n]) => { const r = S.data.readings.find((x) => x.meterId === id && x.date === this.date); if (r && this.draft[id] === undefined) r.note = n.trim(); });
       this.draft = {};
+      this.notes = {};
       S.save();
       const nAll = entries.length + leer.length;
       toast(`${nAll} ${nAll === 1 ? 'Zählerstand' : 'Zählerstände'} gespeichert${leer.length ? ` (${leer.length} unverändert)` : ''}`);
@@ -3709,7 +3729,7 @@
       return `<table class="ws-read"><tbody>${rs.map((r) => {
         const i = all.indexOf(r), prev = i > 0 ? all[i - 1] : null;
         return `<tr><td>${fmtDate(r.datum)}</td><td class="num">${fmtNum(r.stand)} m³</td><td class="num muted">${prev ? `+${fmtNum(Math.round((r.stand - prev.stand) * 100) / 100)} m³` : ''}</td>
-          ${opts.del ? `<td class="num"><button type="button" class="link-btn muted-link" data-ws-delread="${z.id}:${i}" aria-label="Zählerstand löschen" title="Zählerstand löschen">${ICON.close}</button></td>` : ''}</tr>`;
+          ${opts.del ? `<td class="num"><button type="button" class="link-btn muted-link" data-ws-delread="${z.id}:${i}" aria-label="Zählerstand löschen" title="Zählerstand löschen">${ICON.close}</button></td>` : ''}</tr>${r.notiz ? `<tr class="rd-note-row"><td colspan="${opts.del ? 4 : 3}">${h(r.notiz)}</td></tr>` : ''}`;
       }).join('')}</tbody></table>`;
     },
 
@@ -4042,12 +4062,14 @@
         fields: [
           { name: 'datum', label: 'Datum', type: 'date', value: today(), required: true },
           { name: 'stand', label: `Stand (m³)${last ? ` – zuletzt ${fmtNum(last.stand)} am ${fmtDate(last.datum)}` : ''}`, type: 'number', value: '', required: true },
+          { name: 'notiz', label: 'Notiz (optional)', value: '', autocomplete: 'off' },
         ],
         onSubmit: async (v) => {
           const stand = parseNum(v.stand);
           if (isNaN(stand)) { toast('Bitte einen Zählerstand eingeben'); return false; }
           if (last && stand < last.stand && v.datum >= last.datum && !await Ask.confirm(`Der Stand ist kleiner als der letzte (${fmtNum(last.stand)} m³). Trotzdem speichern?`)) return false;
-          z.ablesungen = z.ablesungen.filter((a) => a.datum !== v.datum).concat([{ datum: v.datum, stand }]).sort((a, b) => a.datum.localeCompare(b.datum));
+          const notiz = (v.notiz || '').trim();
+          z.ablesungen = z.ablesungen.filter((a) => a.datum !== v.datum).concat([{ datum: v.datum, stand, ...(notiz ? { notiz } : {}) }]).sort((a, b) => a.datum.localeCompare(b.datum));
           S.save();
           toast('Zählerstand gespeichert');
         },

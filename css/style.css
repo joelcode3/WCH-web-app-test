@@ -1706,3 +1706,11 @@ input.is-invalid { border-color: var(--gefahr) !important; box-shadow: 0 0 0 2px
 .meter-edit.has-warn, .mx-row.has-warn { border-color: #e9cf8f; background: #fdf7e6; }
 .meter-edit .dup-warn, .mx-row .dup-warn { color: #8a5a00; }
 .meter-edit .dup-warn::before, .mx-row .dup-warn::before { background: #e0a526; }
+
+/* Notiz zum Zählerstand */
+.rd-in { flex-wrap: wrap; }
+.rd-in input.rd-note { flex: 1 1 100%; width: 100%; text-align: left; font-size: .85rem; padding: 4px 8px; font-variant-numeric: normal; }
+.reading-row input.rd-note { grid-column: 1 / -1; text-align: left; font-size: .88rem; padding: 5px 8px; font-variant-numeric: normal; }
+@media (max-width: 860px) { .reading-row input.rd-note { grid-area: auto; grid-column: 1 / -1; } }
+.ws-read tr.rd-note-row td { border-top: 0; padding-top: 0; color: var(--text-leise); font-size: .82rem; font-style: italic; white-space: normal; }
+.ws-read tr:has(+ tr.rd-note-row) td { border-bottom: 0; }

@@ -857,10 +857,12 @@
       const list = this.readingsOf(meterId);
       return list[list.length - 1] || null;
     },
-    upsertReading(meterId, date, value) {
+    // note: Notiz zum Stand (freiwillig; undefined = bisherige Notiz behalten)
+    upsertReading(meterId, date, value, note) {
       const existing = this.data.readings.find((r) => r.meterId === meterId && r.date === date);
-      if (existing) existing.value = value;
-      else this.data.readings.push({ id: uid('r'), meterId, date, value });
+      const n = note === undefined ? undefined : String(note).trim();
+      if (existing) { existing.value = value; if (n !== undefined) existing.note = n; }
+      else this.data.readings.push({ id: uid('r'), meterId, date, value, note: n || '' });
     },
     readingDates(type) {
       const ids = new Set(this.data.meters.filter((m) => m.type === type).map((m) => m.id));
