@@ -6,6 +6,7 @@ Diese Datei hält die Absprachen fest, damit jede neue Sitzung nahtlos weiterarb
 - **Nur schreiben, was stimmt (Wunsch des Betreibers, 25.11.2026):** Aussagen vor dem Abschicken prüfen – besonders
   „das geht nicht“ / „kann ich nicht“: erst nachsehen, ob es ein passendes Werkzeug gibt (z. B. neuen Chat öffnen mit
   `create_session`), bevor etwas verneint wird. Nicht Getestetes als ungetestet kennzeichnen, Vermutungen als Vermutung.
+- **Den Betreiber duzen** (so vereinbart; 07.12.2026 erinnert, weil ein neuer Chat wieder gesiezt hatte).
 - **Immer auf Deutsch antworten**, einfach und Schritt für Schritt erklären (der Betreiber ist kein Entwickler).
   Klicks in GitHub/Supabase genau beschreiben (Supabase-Oberfläche ist englisch).
 - **Änderungen immer als Pull Request** auf dem vorgegebenen Arbeitszweig; der Betreiber merged selbst
@@ -137,7 +138,7 @@ Diese Datei hält die Absprachen fest, damit jede neue Sitzung nahtlos weiterarb
   `config.js` läuft die App im lokalen Testmodus mit Demo-Daten.
 
 ## Übergabe (Stand 25.11.2026, neuer Chat)
-- Alle PRs bis #60 sind gemergt (Betreiber 07.12.: SQL-Updates 17/18 und Edge Functions „alles erledigt“); #61 (Notiz in einer Zeile) offen. Arbeitszweig `claude/plan-extras`; vor neuer Arbeit auf `origin/main` setzen – vorher prüfen, ob der letzte PR wirklich gemergt ist (07.12.2026 versehentlich einen offenen PR überschrieben).
+- Alle PRs bis #60 sind gemergt (Betreiber 07.12.: SQL-Updates 17/18 und Edge Functions „alles erledigt“); #61 (Notiz in einer Zeile) gemergt. Arbeitszweig `claude/plan-extras`; vor neuer Arbeit auf `origin/main` setzen – vorher prüfen, ob der letzte PR wirklich gemergt ist (07.12.2026 versehentlich einen offenen PR überschrieben).
 - Letzte Version: `?v=20261207-3` (nächste: `-4` oder neues Datum).
 - Vom Betreiber noch zu prüfen (Rückmeldung abwarten): Safari schlägt im Zuordnungsfeld (Stromkasten bearbeiten) keine Mac-Kontakte mehr vor;
   W-11 unter W-12 auf der Map jetzt anklickbar (Schildchen kommt beim Überfahren nach vorne).
