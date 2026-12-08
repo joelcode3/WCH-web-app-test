@@ -390,7 +390,7 @@
     meterCode(m) {
       if (!m) return '';
       if (m.inHouse) {
-        const fb = m.type === 'strom' ? this.box(m.fuseBoxId) : null;
+        const fb = m.type === 'strom' ? this.box(this.houseBoxId(m)) : null;
         return fb ? `${fb.nr}/im Haus${m.number ? ` (${m.number})` : ''}` : m.number;
       }
       const b = m.boxId ? this.box(m.boxId) : null;
@@ -795,7 +795,9 @@
       });
     },
     /* Sicherungen: hängen am Stromzähler; Kasten = Zählerkasten bzw. bei Zähler im Haus eigener Kasten */
-    fuseBoxOf(m) { return m.type === 'strom' ? (m.inHouse ? m.fuseBoxId : m.boxId) || '' : ''; },
+    fuseBoxOf(m) { return m.type === 'strom' ? (m.inHouse ? this.houseBoxId(m) : m.boxId) || '' : ''; },
+    // Zähler im Haus: Kasten mit Sicherung, ersatzweise der eingetragene Anschluss-Kasten
+    houseBoxId(m) { return (m && (m.fuseBoxId || m.boxId)) || ''; },
     normFuse: (n) => String(n || '').replace(/\s/g, '').toUpperCase(),
     fusesText(m) {
       return (m.fuses || []).filter((f) => f.nr || f.label).map((f) => (f.label ? `${f.nr || '?'} (${f.label})` : f.nr)).join(', ');
@@ -820,10 +822,10 @@
     // Zähler eines Kastens – auch Zähler im Haus, deren Sicherung in diesem Kasten sitzt („S-18/im Haus“)
     metersInBox(boxId) {
       if (!boxId) return [];
-      return this.sortMeters(this.data.meters.filter((m) => (m.inHouse ? m.type === 'strom' && m.fuseBoxId === boxId : m.boxId === boxId)));
+      return this.sortMeters(this.data.meters.filter((m) => (m.inHouse ? m.type === 'strom' && this.houseBoxId(m) === boxId : m.boxId === boxId)));
     },
     // Kasten, aus dem der Zähler den Strom bekommt (Zähler im Kasten bzw. Kasten mit der Sicherung)
-    feedBoxOf(m) { return m && m.type === 'strom' ? this.box(m.inHouse ? m.fuseBoxId : m.boxId) : null; },
+    feedBoxOf(m) { return m && m.type === 'strom' ? this.box(m.inHouse ? this.houseBoxId(m) : m.boxId) : null; },
     serviceMeters() { return this.sortMeters(this.data.meters.filter((m) => !this.parcel(m.parcelId))); },
     isService(m) { return !this.parcel(m.parcelId); },
     isAirbnbPurpose(p) { return String(p || '').startsWith('airbnb_'); },
@@ -837,7 +839,7 @@
     // Wo hängt der Zähler?
     meterPlace(m) {
       if (m.type === 'gas') return m.location || '';
-      if (m.inHouse) { const fb = this.box(m.fuseBoxId); return fb ? `im Haus (Sicherung in Kasten ${fb.nr})` : 'im Haus'; }
+      if (m.inHouse) { const fb = this.box(this.houseBoxId(m)); return fb ? `im Haus (Sicherung in Kasten ${fb.nr})` : 'im Haus'; }
       const b = this.box(m.boxId);
       return b ? `Kasten ${b.nr}` : '';
     },

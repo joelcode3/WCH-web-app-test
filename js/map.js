@@ -233,7 +233,7 @@
       const parcelBoxes = new Set(selParcel ? Store.metersOf(selParcel.id).map((m) => Store.feedBoxOf(m)).filter(Boolean).map((b) => b.id) : []);
       const parcelTank = selParcel && selParcel.gas === 'tank' ? selParcel.gasTankId : '';
       // Farbe der Hervorhebung: Stromkasten gelb/orange, Gastank türkis wie das Gastank-Schildchen
-      const linkColor = sel && sel.type === 'tank' ? '#8fdcbc' : '#ffd54a';
+      const linkColor = sel && sel.type === 'tank' ? '#8fdcbc' : '#e0a526';
 
       Store.data.parcels.forEach((p) => {
         if (!p.geometry || p.geometry.length < 3) return;
