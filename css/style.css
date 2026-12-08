@@ -1634,7 +1634,8 @@ input.is-invalid { border-color: var(--gefahr) !important; box-shadow: 0 0 0 2px
 .mc-sub { color: #6b746d; font-weight: 400; }
 /* Infrastruktur → Strom: Filter Alle / Nicht zugeordnet / Zähler im Haus */
 .strom-filter { margin: 0 0 12px; max-width: 100%; }
-@media (max-width: 600px) { .strom-filter { display: flex; } .strom-filter button { flex: 1; padding-left: 6px; padding-right: 6px; font-size: .84rem; line-height: 1.2; } }
+.strom-filter { flex-wrap: wrap; border-radius: 18px; }
+@media (max-width: 600px) { .strom-filter { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; } .strom-filter button { padding-left: 6px; padding-right: 6px; font-size: .84rem; line-height: 1.2; } }
 .bx-meter.is-inaktiv .mc-nr { color: inherit; }
 /* Infrastruktur: Titelzeile einzeilig (Gastank mit Liter/Notiz) */
 .if-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
