@@ -1815,11 +1815,17 @@
                 : `<label class="field"><span>Ort am Grundstück</span><input type="text" data-k="location" value="${h(m.location)}" placeholder="z. B. Hauswand"></label>`}
               <button type="button" class="close meter-remove" data-remove="${i}" aria-label="Zähler entfernen" title="Zähler entfernen">${ICON.trash}</button>
               ${fuseEditor(m, m.inHouse ? fuseBoxOpts : null)}
+              ${(() => {
+                const last = m.id ? S.lastReading(m.id) : null;
+                return `<div class="me-read"><button type="button" class="btn btn-ghost btn-sm" data-mread="${i}"${m.id ? '' : ' disabled title="Neuer Zähler: erst speichern, dann ablesen"'}>${ICON.edit} Ablesen</button>
+                  <span class="muted small">${m.id ? (last ? `zuletzt ${fmtNum(last.value)} ${unit(m.type)} am ${fmtDate(last.date)}` : 'noch kein Stand') : 'erst speichern, dann ablesen'}</span></div>`;
+              })()}
               <p class="dup-warn" hidden></p>
             </div>`;
           }).join('') : `<p class="muted small">Kein ${type === 'strom' ? 'Strom' : 'Gas'}zähler.</p>`;
         });
         bindFuseEditors(root, meters, renderMeters, () => showMeterWarnings(root, meters, removed));
+        $$('[data-mread]', root).forEach((b) => b.onclick = () => { const m = meters[+b.dataset.mread]; if (m.id) ReadingNew.open(m.id, renderMeters); });
         $$('.meter-edit [data-k]', root).forEach((inp) => inp.addEventListener('input', () => {
           const m = meters[+inp.closest('.meter-edit').dataset.i];
           if (inp.dataset.k === 'place') {
@@ -2257,6 +2263,57 @@
   }, true);
 
   /* ---------- Gespeicherten Zählerstand ändern oder löschen (mit Nachfrage) ---------- */
+  /* Einzelnen Zähler ablesen (z. B. aus „Parzelle bearbeiten“): Datum, Stand, Notiz – Rückfragen im Fenster */
+  const ReadingNew = {
+    open(meterId, onSaved) {
+      const m = S.meter(meterId);
+      if (!m) { toast('Bitte den Zähler zuerst speichern'); return; }
+      const u = unit(m.type);
+      const code = S.meterCode(m) || m.number || 'ohne Nummer';
+      const all = S.readingsOf(m.id);
+      const last = all[all.length - 1];
+      let pending = null;
+      formDialog({
+        title: 'Zähler ablesen',
+        fields: [
+          { name: 'date', label: 'Ablesedatum', type: 'date', value: today(), required: true },
+          { name: 'value', label: `Zählerstand (${u})`, value: '', placeholder: last ? fmtNum(last.value) : 'Stand', autocomplete: 'off' },
+          { name: 'note', label: 'Notiz (optional)', value: '', autocomplete: 'off' },
+        ],
+        extra: `<p class="notice small" style="margin:0">Zähler <strong>${h(code)}</strong>${last ? ` · zuletzt <strong>${fmtNum(last.value)} ${u}</strong> am ${fmtDate(last.date)}. Leer gelassen = unverändert.` : ' · noch kein Stand erfasst.'}</p>
+          <div class="re-msg" hidden></div>`,
+        onSubmit: (v) => {
+          const date = v.date;
+          if (!date) return ReadingEdit.msg('Bitte ein Ablesedatum wählen.');
+          const raw = String(v.value || '').trim();
+          const value = raw ? parseNum(raw) : last ? last.value : NaN;
+          if (isNaN(value)) return ReadingEdit.msg(raw ? 'Bitte eine gültige Zahl eingeben (z. B. 15535 oder 15535,5).' : 'Bitte einen Zählerstand eingeben.');
+          if (all.some((x) => x.date === date)) return ReadingEdit.msg(`Für den ${fmtDate(date)} gibt es schon einen Stand. Bitte in der Liste über den Stift ändern.`);
+          const prev = all.filter((x) => x.date < date).pop();
+          if (prev && value < prev.value && !(pending && pending.date === date && pending.value === value)) {
+            pending = { date, value };
+            ReadingEdit.msg(`<strong>Der Stand ist kleiner als der vorherige</strong> (${fmtDate(prev.date)} · ${fmtNum(prev.value)} ${u}) – Zählertausch oder Tippfehler?
+              <div>Zum Speichern noch einmal auf <strong>„Ja, speichern“</strong> tippen.</div>`, true);
+            $('#dialog button[type=submit]').textContent = 'Ja, speichern';
+            return false;
+          }
+          S.upsertReading(m.id, date, value, v.note || '');
+          S.save();
+          toast(`Zählerstand ${fmtNum(value)} ${u} gespeichert`);
+          if (onSaved) onSaved();
+          return true;
+        },
+      });
+      const dlg = $('#dialog');
+      $$('input', dlg).forEach((inp) => inp.addEventListener('input', () => {
+        if (!pending) return;
+        pending = null;
+        $('button[type=submit]', dlg).textContent = 'Speichern';
+        $('.re-msg', dlg).hidden = true;
+      }));
+    },
+  };
+
   const ReadingEdit = {
     // Rückfrage und Fehlermeldungen direkt im Fenster (kein Browser-confirm: Safari zeigte darüber nichts an)
     open(rid) {
