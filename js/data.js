@@ -386,9 +386,15 @@
       return o.name || PLACE_KINDS[o.kind].label;
     },
     // Zähler im Stromkasten: Anzeige „S-06/55“ (Kasten/Zählernummer) – gespeichert bleibt die Zählernummer
+    // Zähler im Haus mit Sicherung im Kasten: „S-18/im Haus“ (Zählernummer in Klammern dahinter)
     meterCode(m) {
-      const b = m && m.boxId && !m.inHouse ? this.box(m.boxId) : null;
-      return b && m.number ? `${b.nr}/${m.number}` : (m ? m.number : '');
+      if (!m) return '';
+      if (m.inHouse) {
+        const fb = m.type === 'strom' ? this.box(m.fuseBoxId) : null;
+        return fb ? `${fb.nr}/im Haus${m.number ? ` (${m.number})` : ''}` : m.number;
+      }
+      const b = m.boxId ? this.box(m.boxId) : null;
+      return b && m.number ? `${b.nr}/${m.number}` : m.number;
     },
     // Einmalige Umbenennung: Schächte „2-01“ → „W-02“ (Nummer +1), Stromkästen „1-01“ → „S-01“, Gastanks „G-1“ → „G-01“
     renamePlan() {
@@ -811,9 +817,13 @@
       const key = (m) => { const p = this.parcel(m.parcelId); return p ? '0 ' + p.nr : '1 ' + (PURPOSES[m.purpose] || '') + m.label; };
       return [...list].sort((a, b) => compareNr(key(a), key(b)));
     },
+    // Zähler eines Kastens – auch Zähler im Haus, deren Sicherung in diesem Kasten sitzt („S-18/im Haus“)
     metersInBox(boxId) {
-      return this.sortMeters(this.data.meters.filter((m) => m.boxId === boxId && !m.inHouse));
+      if (!boxId) return [];
+      return this.sortMeters(this.data.meters.filter((m) => (m.inHouse ? m.type === 'strom' && m.fuseBoxId === boxId : m.boxId === boxId)));
     },
+    // Kasten, aus dem der Zähler den Strom bekommt (Zähler im Kasten bzw. Kasten mit der Sicherung)
+    feedBoxOf(m) { return m && m.type === 'strom' ? this.box(m.inHouse ? m.fuseBoxId : m.boxId) : null; },
     serviceMeters() { return this.sortMeters(this.data.meters.filter((m) => !this.parcel(m.parcelId))); },
     isService(m) { return !this.parcel(m.parcelId); },
     isAirbnbPurpose(p) { return String(p || '').startsWith('airbnb_'); },
@@ -827,7 +837,7 @@
     // Wo hängt der Zähler?
     meterPlace(m) {
       if (m.type === 'gas') return m.location || '';
-      if (m.inHouse) return 'im Haus';
+      if (m.inHouse) { const fb = this.box(m.fuseBoxId); return fb ? `im Haus (Sicherung in Kasten ${fb.nr})` : 'im Haus'; }
       const b = this.box(m.boxId);
       return b ? `Kasten ${b.nr}` : '';
     },

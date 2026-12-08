@@ -228,6 +228,12 @@
       const linked = this._linkedParcelIds();
       const sel = this.selected;
       const dimOthers = sel && (sel.type === 'box' || sel.type === 'tank');
+      // Parzelle gewählt: zugehörige Stromkästen (auch Sicherung bei Zähler im Haus) und Gastank hervorheben
+      const selParcel = sel && sel.type === 'parcel' ? Store.parcel(sel.id) : null;
+      const parcelBoxes = new Set(selParcel ? Store.metersOf(selParcel.id).map((m) => Store.feedBoxOf(m)).filter(Boolean).map((b) => b.id) : []);
+      const parcelTank = selParcel && selParcel.gas === 'tank' ? selParcel.gasTankId : '';
+      // Farbe der Hervorhebung: Stromkasten gelb/orange, Gastank türkis wie das Gastank-Schildchen
+      const linkColor = sel && sel.type === 'tank' ? (this.show.aerial ? '#8fdcbc' : '#1f7a5c') : (this.show.aerial ? '#ffd54a' : '#1b2a1e');
 
       Store.data.parcels.forEach((p) => {
         if (!p.geometry || p.geometry.length < 3) return;
@@ -239,7 +245,7 @@
         const aerial = this.show.aerial;
         const poly = L.polygon(p.geometry.map(toLL), aerial ? {
           renderer: this.renderer,
-          color: isSel || isLinked ? '#ffd54a' : '#ffffff',
+          color: isSel ? '#ffd54a' : isLinked ? linkColor : '#ffffff',
           weight: isSel ? 4 : isLinked ? 3 : 2,
           opacity: isSel || isLinked ? 1 : 0.9,
           fillColor: '#ffffff',
@@ -247,7 +253,7 @@
           parcelId: p.id,
         } : {
           renderer: this.renderer,
-          color: isSel || isLinked ? '#1b2a1e' : '#ffffff',
+          color: isSel ? '#1b2a1e' : isLinked ? linkColor : '#ffffff',
           weight: isSel ? 4 : isLinked ? 3 : 1.5,
           fillColor: split ? `url(#split-${p.status})` : color,
           fillOpacity: dimOthers && !isLinked ? 0.25 : 0.8,
@@ -282,15 +288,16 @@
         Store.data.boxes.forEach((b) => {
           if (!b.pos) return;
           const isSel = sel && sel.type === 'box' && sel.id === b.id;
+          const isLinked = parcelBoxes.has(b.id);
           const m = L.marker(toLL(b.pos), {
             icon: L.divIcon({
               className: '',
-              html: `<div class="pin pin-box${isSel ? ' is-selected' : ''}" title="Stromkasten ${b.nr}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>${escapeHtml(b.nr)}</span>${todoDot('box', b.id)}</div>`,
+              html: `<div class="pin pin-box${isSel ? ' is-selected' : ''}${isLinked ? ' is-linked' : ''}" title="Stromkasten ${b.nr}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>${escapeHtml(b.nr)}</span>${todoDot('box', b.id)}</div>`,
               iconSize: [44, 28],
               iconAnchor: [22, 14],
             }),
             draggable: this.editMode && !this.mode,
-            zIndexOffset: isSel ? 1000 : 500,
+            zIndexOffset: isSel || isLinked ? 1000 : 500,
             keyboard: true,
             title: `Stromkasten ${b.nr}`,
           });
@@ -300,6 +307,7 @@
           m.addTo(L_.boxes);
           // Versorgung: alle Verbindungen zeigen (ausgewählter Kasten kräftiger)
           if (isSel || this.colorMode === 'supply') this._drawLinks(b.pos, Store.metersInBox(b.id).map((mt) => Store.parcel(mt.parcelId)), '#e0a526', !isSel);
+          else if (isLinked) this._drawLinks(b.pos, [selParcel], '#e0a526', false);
         });
       }
 
@@ -307,15 +315,16 @@
         Store.data.tanks.forEach((t) => {
           if (!t.pos) return;
           const isSel = sel && sel.type === 'tank' && sel.id === t.id;
+          const isLinked = !!parcelTank && parcelTank === t.id;
           const m = L.marker(toLL(t.pos), {
             icon: L.divIcon({
               className: '',
-              html: `<div class="pin pin-tank${isSel ? ' is-selected' : ''}"${HOVER ? '' : ` title="Gastank ${t.nr}"`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3-1-5 0-8z"/></svg><span>${escapeHtml(t.nr)}</span>${todoDot('tank', t.id)}</div>`,
+              html: `<div class="pin pin-tank${isSel ? ' is-selected' : ''}${isLinked ? ' is-linked' : ''}"${HOVER ? '' : ` title="Gastank ${t.nr}"`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3-1-5 0-8z"/></svg><span>${escapeHtml(t.nr)}</span>${todoDot('tank', t.id)}</div>`,
               iconSize: [50, 28],
               iconAnchor: [25, 14],
             }),
             draggable: this.editMode && !this.mode,
-            zIndexOffset: isSel ? 1000 : 400,
+            zIndexOffset: isSel || isLinked ? 1000 : 400,
             title: HOVER ? '' : `Gastank ${t.nr}`,
           });
           if (HOVER && this.handlers.tankTip) m.bindTooltip(() => this.handlers.tankTip(t), { direction: 'top', offset: [0, -16], className: 'tank-tip', opacity: 1 });
@@ -324,6 +333,7 @@
           raiseOnHover(m);
           m.addTo(L_.tanks);
           if (isSel || this.colorMode === 'supply') this._drawLinks(t.pos, Store.parcelsOnTank(t.id), '#2f9e74', !isSel);
+          else if (isLinked) this._drawLinks(t.pos, [selParcel], '#2f9e74', false);
         });
       }
 

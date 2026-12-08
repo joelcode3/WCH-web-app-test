@@ -586,6 +586,11 @@ body.is-locked { padding-bottom: 0; }
 .leaflet-container .pin-tank { transform: translateX(calc(-50% + 25px)) scale(var(--pin-s, 1)); }
 .leaflet-container .pin-box.is-selected { transform: translateX(calc(-50% + 22px)) scale(calc(var(--pin-s, 1) * 1.15 + .1)); }
 .leaflet-container .pin-tank.is-selected { transform: translateX(calc(-50% + 25px)) scale(calc(var(--pin-s, 1) * 1.15 + .1)); }
+/* Parzelle gewählt: zugehöriger Stromkasten / Gastank leuchtet (Ring in der eigenen Farbe) */
+.pin-box.is-linked { border-color: #b7860b; box-shadow: 0 0 0 4px rgba(240,180,41,.55), 0 0 14px 4px rgba(240,180,41,.65); }
+.pin-tank.is-linked { border-color: #1f7a5c; box-shadow: 0 0 0 4px rgba(143,220,188,.7), 0 0 14px 4px rgba(47,158,116,.55); }
+.leaflet-container .pin-box.is-linked { transform: translateX(calc(-50% + 22px)) scale(calc(var(--pin-s, 1) * 1.1 + .1)); }
+.leaflet-container .pin-tank.is-linked { transform: translateX(calc(-50% + 25px)) scale(calc(var(--pin-s, 1) * 1.1 + .1)); }
 
 @media (min-width: 861px) {
   .sync { margin-left: auto; }
@@ -1626,6 +1631,10 @@ input.is-invalid { border-color: var(--gefahr) !important; box-shadow: 0 0 0 2px
 /* Zählerkennung: Kasten-Teil dunkelgrau, Zählernummer schwarz (Variante A) */
 .mc-pre { color: #6b746d; }
 .mc-nr { color: #111; }
+.mc-sub { color: #6b746d; font-weight: 400; }
+/* Infrastruktur → Strom: Filter Alle / Nicht zugeordnet / Zähler im Haus */
+.strom-filter { margin: 0 0 12px; max-width: 100%; }
+@media (max-width: 600px) { .strom-filter { display: flex; } .strom-filter button { flex: 1; padding-left: 6px; padding-right: 6px; font-size: .84rem; line-height: 1.2; } }
 .bx-meter.is-inaktiv .mc-nr { color: inherit; }
 /* Infrastruktur: Titelzeile einzeilig (Gastank mit Liter/Notiz) */
 .if-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1679,12 +1688,16 @@ input.is-invalid { border-color: var(--gefahr) !important; box-shadow: 0 0 0 2px
   .mx-row .mx-assign { grid-column: 1 / -1; grid-row: 2; }
   .mx-row .mx-label { grid-column: 1 / -1; }
 }
-.mx-head, .mx-row { max-width: 820px; }
-/* Reihenfolge: Zähler-Nr. | Sicherung | Zuordnung | Löschen */
-.mx-head, .mx-row { grid-template-columns: 150px 110px minmax(0, 1fr) 36px; }
+.mx-head, .mx-row { max-width: 940px; }
+/* Reihenfolge: Zähler-Nr. | Sicherung | Zuordnung | Zähler hängt (im Kasten/im Haus) | Löschen */
+.mx-head, .mx-row { grid-template-columns: 150px 110px minmax(0, 1fr) 112px 36px; }
+.mx-row .mx-ort { padding: 7px 8px; font-size: .92rem; min-width: 0; }
 .mx-row .mx-label { grid-column: 3 / 4; }
 @media (max-width: 600px) {
-  .mx-row { grid-template-columns: minmax(0, 1fr) 90px 36px; }
+  .mx-row { grid-template-columns: minmax(0, 1fr) 100px 36px; }
+  .mx-row .meter-remove { grid-column: 3; grid-row: 1; }
+  .mx-row .mx-assign { grid-column: 1 / 2; grid-row: 2; }
+  .mx-row .mx-ort { grid-column: 2 / 4; grid-row: 2; }
   .mx-row .mx-label { grid-column: 1 / -1; }
 }
 /* Zuordnung als Suchfeld (type=search gegen Safari-Kontaktvorschläge): Safari-Optik und Löschkreuz aus */
