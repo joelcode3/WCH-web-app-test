@@ -2378,7 +2378,7 @@
 
   const Technik = {
     openIds: new Set(),   // aufgeklappte Kästen/Tanks (bleiben beim Neuzeichnen offen)
-    stromFilter: 'alle',  // Infrastruktur → Strom: alle | frei (nicht zugeordnet) | haus (Zähler im Haus)
+    stromFilter: 'alle',  // Infrastruktur → Strom: alle | frei (nicht zugeordnet) | verbrauch (nicht zugeordnet mit Verbrauch) | haus (Zähler im Haus)
 
     // Ablesen direkt in den Zeilen: rechts neben jedem Zähler ein Eingabefeld, oben Datum + Speichern
     startReading(fold, type, root, restore) {
@@ -2508,10 +2508,12 @@
       // kompakte Zeile zum Aufklappen: Kopf mit Symbol, Name, Ort und Zahlen; Inhalt erst nach Klick
       // Filter (nur Strom): nicht zugeordnete Zähler bzw. Zähler im Haus – gefilterte Kästen sind aufgeklappt
       const flt = typ === 'strom' ? this.stromFilter : 'alle';
-      const fltFn = { alle: () => true, frei: (m) => S.isFreeMeter(m), haus: (m) => m.inHouse };
+      // Verbrauch zwischen den beiden letzten Ablesungen > 0
+      const hasUse = (m) => { const r = S.readingsOf(m.id); return r.length >= 2 && r[r.length - 1].value > r[r.length - 2].value; };
+      const fltFn = { alle: () => true, frei: (m) => S.isFreeMeter(m), verbrauch: (m) => S.isFreeMeter(m) && hasUse(m), haus: (m) => m.inHouse };
       const pick = (list) => list.filter(fltFn[flt] || fltFn.alle);
       const allStrom = S.data.meters.filter((m) => m.type === 'strom');
-      const nFrei = allStrom.filter(fltFn.frei).length, nHaus = allStrom.filter(fltFn.haus).length;
+      const nFrei = allStrom.filter(fltFn.frei).length, nVerbr = allStrom.filter(fltFn.verbrauch).length, nHaus = allStrom.filter(fltFn.haus).length;
       const fold = (id, head, sub, counts, body) => `<details class="infra-fold" data-fold="${id}"${flt !== 'alle' || this.openIds.has(id) ? ' open' : ''}>
         <summary>${head}<span class="if-main"><span class="if-t">${sub[0]}</span>${sub[1] ? `<span class="if-loc">${h(sub[1])}</span>` : ''}</span>
           <span class="if-counts">${counts}</span><svg class="if-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
@@ -2532,9 +2534,10 @@
           <div class="segmented strom-filter" role="group" aria-label="Zähler filtern">
             <button type="button" data-sfilter="alle" class="${flt === 'alle' ? 'is-active' : ''}">Alle</button>
             <button type="button" data-sfilter="frei" class="${flt === 'frei' ? 'is-active' : ''}">Nicht zugeordnet${nFrei ? ` (${nFrei})` : ''}</button>
+            <button type="button" data-sfilter="verbrauch" class="${flt === 'verbrauch' ? 'is-active' : ''}" title="Nicht zugeordnete Zähler, die zwischen den letzten beiden Ablesungen Strom verbraucht haben">Nicht zugeordnet mit Verbrauch${nVerbr ? ` (${nVerbr})` : ''}</button>
             <button type="button" data-sfilter="haus" class="${flt === 'haus' ? 'is-active' : ''}">Zähler im Haus${nHaus ? ` (${nHaus})` : ''}</button>
           </div>
-          ${flt !== 'alle' && !(flt === 'frei' ? nFrei : nHaus) ? `<p class="muted">${flt === 'frei' ? 'Keine nicht zugeordneten Stromzähler.' : 'Keine Zähler im Haus.'}</p>` : ''}
+          ${flt !== 'alle' && !({ frei: nFrei, verbrauch: nVerbr, haus: nHaus }[flt]) ? `<p class="muted">${{ frei: 'Keine nicht zugeordneten Stromzähler.', verbrauch: 'Kein nicht zugeordneter Zähler mit Verbrauch.', haus: 'Keine Zähler im Haus.' }[flt]}</p>` : ''}
           <div class="infra-list is-rows">
             ${boxes.map((b) => {
               const ms = pick(S.metersInBox(b.id));

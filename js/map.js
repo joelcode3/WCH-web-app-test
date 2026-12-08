@@ -130,7 +130,7 @@
         draw: L.layerGroup().addTo(this.map),
       };
 
-      this.map.on('zoomend', () => this._updateBounds());
+      this.map.on('zoomend', () => { this._updateBounds(); this._updateLineWeights(); });
       this.map.on('zoom', () => this._updatePinScale(this.map.getZoom()));
       this.map.on('zoomanim', (e) => this._updatePinScale(e.zoom));
       this.map.on('click', (e) => this._onMapClick(e));
@@ -197,6 +197,14 @@
       if (pane._unitS !== unit) { pane.style.setProperty('--unit-s', unit); pane._unitS = unit; }
     },
 
+    // Linienstärke der Hervorhebung (Umrandung zugehöriger Parzellen, Verbindungslinien) beim Rauszoomen dünner,
+    // sonst verschmelzen die Ränder mit den Nachbarparzellen
+    _lineScale(z) { return Math.max(0.4, Math.min(1, Math.pow(2, (z - 0.5) * 0.7))); },
+    _w(base) { return Math.max(1, +(base * this._lineScale(this.map ? this.map.getZoom() : 0)).toFixed(2)); },
+    _updateLineWeights() {
+      (this._scaled || []).forEach(([layer, base]) => { if (layer._map) layer.setStyle({ weight: this._w(base) }); });
+    },
+
     parcelColor(p) {
       if (this.colorMode === 'supply') return Store.SUPPLY[Store.supplyOf(p)].color;
       return (Store.STATUS[p.status] || Store.STATUS.leer).color;
@@ -221,6 +229,7 @@
       L_.links.clearLayers();
       L_.places.clearLayers();
       L_.areas.clearLayers();
+      this._scaled = [];
       const todoCounts = this.show.todos ? Store.openTodoCounts() : new Map();
       this._todoCounts = todoCounts;
       const todoDot = (type, id) => { const n = todoCounts.get(`${type}:${id}`); return n ? `<b class="pin-todo" title="${n} offene To-Do${n > 1 ? 's' : ''}">${n}</b>` : ''; };
@@ -246,7 +255,7 @@
         const poly = L.polygon(p.geometry.map(toLL), aerial ? {
           renderer: this.renderer,
           color: isSel ? '#ffd54a' : isLinked ? linkColor : '#ffffff',
-          weight: isSel ? 4 : isLinked ? 3 : 2,
+          weight: isSel ? 4 : isLinked ? this._w(2.6) : 2,
           opacity: isSel || isLinked ? 1 : 0.9,
           fillColor: '#ffffff',
           fillOpacity: 0,
@@ -254,13 +263,14 @@
         } : {
           renderer: this.renderer,
           color: isSel ? '#1b2a1e' : isLinked ? linkColor : '#ffffff',
-          weight: isSel ? 4 : isLinked ? 4 : 1.5,
+          weight: isSel ? 4 : isLinked ? this._w(2.6) : 1.5,
           fillColor: split ? `url(#split-${p.status})` : color,
           fillOpacity: dimOthers && !isLinked ? 0.25 : 0.8,
           dashArray: Store.isFree(p) ? '5 4' : null,
           parcelId: p.id,
         });
 
+        if (isLinked) this._scaled.push([poly, 2.6]);
         poly.on('click', (e) => {
           if (this.mode && this.mode.kind === 'pick') {
             L.DomEvent.stopPropagation(e);
@@ -306,8 +316,8 @@
           raiseOnHover(m);
           m.addTo(L_.boxes);
           // Versorgung: alle Verbindungen zeigen (ausgewählter Kasten kräftiger)
-          if (isSel || this.colorMode === 'supply') this._drawLinks(b.pos, Store.metersInBox(b.id).map((mt) => Store.parcel(mt.parcelId)), '#e0a526', !isSel);
-          else if (isLinked) this._drawLinks(b.pos, [selParcel], '#e0a526', false);
+          if (isSel || this.colorMode === 'supply') this._drawLinks(b.pos, Store.metersInBox(b.id).map((mt) => Store.parcel(mt.parcelId)), '#b47a0c', !isSel);
+          else if (isLinked) this._drawLinks(b.pos, [selParcel], '#b47a0c', false);
         });
       }
 
@@ -432,9 +442,11 @@
       parcels.forEach((p) => {
         if (!p || !p.geometry || p.geometry.length < 3 || seen.has(p.id)) return;
         seen.add(p.id);
-        L.polyline([toLL(from), toLL(centroid(p.geometry))], {
-          color, weight: weak ? 1.8 : 2.5, dashArray: weak ? '5 4' : '6 5', opacity: weak ? 0.85 : 0.95, interactive: false,
+        const base = weak ? 1.8 : 2.5;
+        const line = L.polyline([toLL(from), toLL(centroid(p.geometry))], {
+          color, weight: this._w(base), dashArray: weak ? '5 4' : '6 5', opacity: weak ? 0.85 : 0.95, interactive: false,
         }).addTo(this.layers.links);
+        this._scaled.push([line, base]);
       });
     },
 
