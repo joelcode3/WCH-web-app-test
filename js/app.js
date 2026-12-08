@@ -116,6 +116,8 @@
   function meterCodeHtml(m, empty = '—') {
     const code = S.meterCode(m);
     if (!code) return h(empty);
+    const fb = m.inHouse && m.type === 'strom' ? S.box(m.fuseBoxId) : null;
+    if (fb) return `<span class="mc-pre">${h(fb.nr)}/</span><span class="mc-nr">im Haus</span>${m.number ? `<span class="mc-sub"> (${h(m.number)})</span>` : ''}`;
     const b = m.boxId && !m.inHouse ? S.box(m.boxId) : null;
     if (b && m.number && code.startsWith(`${b.nr}/`)) return `<span class="mc-pre">${h(b.nr)}/</span><span class="mc-nr">${h(m.number)}</span>`;
     return `<span class="mc-nr">${h(code)}</span>`;
@@ -692,7 +694,7 @@
       if (context === 'parcel') {
         const b = S.box(m.boxId);
         const where = m.type === 'strom'
-          ? (m.inHouse ? 'im Haus' : b ? `<button class="link-btn" data-goto="#/karte/box/${b.id}">Kasten ${h(b.nr)}</button>` : '<span class="warn">kein Kasten</span>')
+          ? (m.inHouse ? (S.box(m.fuseBoxId) ? `im Haus · Sicherung in <button class="link-btn" data-goto="#/karte/box/${m.fuseBoxId}">Kasten ${h(S.box(m.fuseBoxId).nr)}</button>` : 'im Haus') : b ? `<button class="link-btn" data-goto="#/karte/box/${b.id}">Kasten ${h(b.nr)}</button>` : '<span class="warn">kein Kasten</span>')
             + (S.fusesText(m) ? ` · Sich. ${h(S.fusesText(m))}` : '')
           : h(m.location || 'Ort nicht angegeben');
         return `<li class="meter-item">${ICON[m.type]}<div class="body">
@@ -1412,7 +1414,7 @@
       const tank = p.gas === 'tank' ? S.tank(p.gasTankId) : null;
       // Zähler wie im Stromkasten-/Parzellen-Fenster: Karten untereinander, letzte 3 Stände, ältere aufklappbar
       // Ort über den Zählern: Stromkasten wie auf der Map (anklickbar → Kasten auf der Map)
-      const stromOrte = [...new Set(strom.map((m) => (m.inHouse || !S.box(m.boxId) ? '' : m.boxId)))].map((bid) => {
+      const stromOrte = [...new Set(strom.map((m) => { const fb = S.feedBoxOf(m); return fb ? fb.id : ''; }))].map((bid) => {
         if (!bid) return '<span class="infra-plain">im Haus</span>';
         const bx = S.box(bid);
         return `<a class="infra-pin" href="#/karte/box/${bx.id}" title="Auf der Map zeigen"><span>Stromkasten</span><span class="pin pin-box">${ICON.strom}<span>${h(bx.nr)}</span></span></a>`;
@@ -1821,7 +1823,10 @@
         $$('.meter-edit [data-k]', root).forEach((inp) => inp.addEventListener('input', () => {
           const m = meters[+inp.closest('.meter-edit').dataset.i];
           if (inp.dataset.k === 'place') {
-            m.inHouse = inp.value === '__haus';
+            const toHaus = inp.value === '__haus';
+            if (toHaus && !m.inHouse && m.boxId && !m.fuseBoxId) m.fuseBoxId = m.boxId;
+            if (!toHaus && m.inHouse && !inp.value && m.fuseBoxId) m.boxId = m.fuseBoxId;
+            m.inHouse = toHaus;
             m.boxId = m.inHouse ? '' : inp.value;
             renderMeters();
             return;
@@ -1983,7 +1988,7 @@
       const fuseText = (m) => (m.fuses || []).map((f) => f.nr).filter(Boolean).join(', ');
 
       const renderRows = () => {
-        list.innerHTML = meters.length ? `<div class="mx-head"><span>Zähler-Nr.</span><span>Sicherung</span><span>Zuordnung (Parzelle, Mieter oder Betrieb)</span><span></span></div>`
+        list.innerHTML = meters.length ? `<div class="mx-head"><span>Zähler-Nr.</span><span>Sicherung</span><span>Zuordnung (Parzelle, Mieter oder Betrieb)</span><span>Zähler hängt</span><span></span></div>`
           + meters.map((m, i) => {
           const a = assignOf(m);
           const isService = a.startsWith('s:');
@@ -1995,6 +2000,8 @@
               <input type="search" data-assign name="mx-zuo-${i}" value="${h(choiceLabel(a))}" placeholder="Mieter oder Parzelle suchen …" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-label="Zuordnung" data-1p-ignore data-lpignore="true">
               <ul class="mx-list" hidden></ul>
             </div>
+            <select class="mx-ort" data-ort aria-label="Wo hängt der Zähler?" title="Zähler im Haus: Sicherung bleibt in diesem Kasten, Anzeige „${h(b.nr)}/im Haus“">
+              <option value="kasten"${m.inHouse ? '' : ' selected'}>im Kasten</option><option value="haus"${m.inHouse ? ' selected' : ''}>im Haus</option></select>
             <button type="button" class="close meter-remove" data-remove="${i}" aria-label="Zähler entfernen" title="Zähler entfernen">${ICON.trash}</button>
             ${isService ? `<input type="text" class="mx-label" data-k="label" value="${h(m.label)}" placeholder="Bezeichnung (optional), z. B. Sanitärgebäude Nord" aria-label="Bezeichnung">` : ''}
             <p class="dup-warn" hidden></p>
@@ -2006,6 +2013,7 @@
           m[inp.dataset.k] = inp.value;
           if (inp.dataset.k === 'number') showMeterWarnings(list, meters, removed);
         }));
+        $$('[data-ort]', list).forEach((sel) => sel.addEventListener('change', () => { meters[+sel.closest('[data-i]').dataset.i].inHouse = sel.value === 'haus'; }));
         // Sicherungen: eine oder mehrere Nummern, mit Komma getrennt (Bezeichnungen bleiben erhalten)
         $$('[data-fuse]', list).forEach((inp) => inp.addEventListener('input', () => {
           const m = meters[+inp.closest('[data-i]').dataset.i];
@@ -2096,9 +2104,9 @@
         meters.forEach((m) => {
           if (!m.id && !m.number.trim() && !assignOf(m)) return; // leere neue Zeile
           const clean = {
-            type: 'strom', number: m.number.trim(), boxId: b.id, inHouse: false,
+            type: 'strom', number: m.number.trim(), boxId: m.inHouse ? '' : b.id, inHouse: !!m.inHouse,
             parcelId: m.parcelId || '', purpose: m.parcelId ? '' : m.purpose, label: m.parcelId || m.purpose === 'frei' ? '' : (m.label || '').trim(),
-            fuses: (m.fuses || []).map((f) => ({ nr: f.nr.trim(), label: f.label.trim() })).filter((f) => f.nr || f.label), fuseBoxId: '',
+            fuses: (m.fuses || []).map((f) => ({ nr: f.nr.trim(), label: f.label.trim() })).filter((f) => f.nr || f.label), fuseBoxId: m.inHouse ? b.id : '',
           };
           if (m.id) Object.assign(S.meter(m.id), clean);
           else S.data.meters.push({ id: S.uid('m'), location: '', notes: '', ...clean });
@@ -2370,6 +2378,7 @@
 
   const Technik = {
     openIds: new Set(),   // aufgeklappte Kästen/Tanks (bleiben beim Neuzeichnen offen)
+    stromFilter: 'alle',  // Infrastruktur → Strom: alle | frei (nicht zugeordnet) | haus (Zähler im Haus)
 
     // Ablesen direkt in den Zeilen: rechts neben jedem Zähler ein Eingabefeld, oben Datum + Speichern
     startReading(fold, type, root, restore) {
@@ -2487,7 +2496,7 @@
       const boxes = S.boxesSorted();
       const tanks = S.tanksSorted();
       const unassigned = S.data.meters.filter((m) => m.type === 'strom' && !m.inHouse && !S.box(m.boxId));
-      const inHouse = S.sortMeters(S.data.meters.filter((m) => m.type === 'strom' && m.inHouse));
+      const inHouse = S.sortMeters(S.data.meters.filter((m) => m.type === 'strom' && m.inHouse && !S.box(m.fuseBoxId)));
       const chip = (p) => `<a href="#/parzelle/${p.id}" class="badge" style="text-decoration:none"><span class="dot" style="background:${statusOf(p).color}"></span>${h(p.nr)}</a>`;
 
       // Parzelle + Mieter je Zeile (doppelte Parzellen nur einmal)
@@ -2497,7 +2506,13 @@
         return list.length ? `<ul class="tenant-rows">${list.map((p) => `<li><a href="#/parzelle/${p.id}">${nrBadge(p, 'nr-sm')}<span class="${p.tenant.name ? '' : 'muted'}">${h(tenantName(p))}</span></a></li>`).join('')}</ul>` : '';
       };
       // kompakte Zeile zum Aufklappen: Kopf mit Symbol, Name, Ort und Zahlen; Inhalt erst nach Klick
-      const fold = (id, head, sub, counts, body) => `<details class="infra-fold" data-fold="${id}"${this.openIds.has(id) ? ' open' : ''}>
+      // Filter (nur Strom): nicht zugeordnete Zähler bzw. Zähler im Haus – gefilterte Kästen sind aufgeklappt
+      const flt = typ === 'strom' ? this.stromFilter : 'alle';
+      const fltFn = { alle: () => true, frei: (m) => S.isFreeMeter(m), haus: (m) => m.inHouse };
+      const pick = (list) => list.filter(fltFn[flt] || fltFn.alle);
+      const allStrom = S.data.meters.filter((m) => m.type === 'strom');
+      const nFrei = allStrom.filter(fltFn.frei).length, nHaus = allStrom.filter(fltFn.haus).length;
+      const fold = (id, head, sub, counts, body) => `<details class="infra-fold" data-fold="${id}"${flt !== 'alle' || this.openIds.has(id) ? ' open' : ''}>
         <summary>${head}<span class="if-main"><span class="if-t">${sub[0]}</span>${sub[1] ? `<span class="if-loc">${h(sub[1])}</span>` : ''}</span>
           <span class="if-counts">${counts}</span><svg class="if-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
         <div class="if-body">${body}</div></details>`;
@@ -2514,9 +2529,16 @@
             <button type="button" class="btn btn-ghost btn-sm" data-fold-all></button>
             <button class="btn btn-sm" data-new="box">${ICON.plus} Stromkasten</button>
           </div>
+          <div class="segmented strom-filter" role="group" aria-label="Zähler filtern">
+            <button type="button" data-sfilter="alle" class="${flt === 'alle' ? 'is-active' : ''}">Alle</button>
+            <button type="button" data-sfilter="frei" class="${flt === 'frei' ? 'is-active' : ''}">Nicht zugeordnet${nFrei ? ` (${nFrei})` : ''}</button>
+            <button type="button" data-sfilter="haus" class="${flt === 'haus' ? 'is-active' : ''}">Zähler im Haus${nHaus ? ` (${nHaus})` : ''}</button>
+          </div>
+          ${flt !== 'alle' && !(flt === 'frei' ? nFrei : nHaus) ? `<p class="muted">${flt === 'frei' ? 'Keine nicht zugeordneten Stromzähler.' : 'Keine Zähler im Haus.'}</p>` : ''}
           <div class="infra-list is-rows">
             ${boxes.map((b) => {
-              const ms = S.metersInBox(b.id);
+              const ms = pick(S.metersInBox(b.id));
+              if (flt !== 'alle' && !ms.length) return '';
               const svc = ms.filter((m) => S.isService(m) && !S.isFreeMeter(m));
               const free = ms.filter((m) => S.isFreeMeter(m));
               const ps = new Set(ms.filter((m) => m.parcelId && S.parcel(m.parcelId)).map((m) => m.parcelId)).size;
@@ -2529,10 +2551,10 @@
                   <button class="btn btn-ghost btn-sm" data-edit-box="${b.id}">${ICON.edit} Bearbeiten</button>
                   ${ms.some((m) => m.type === 'strom') ? `<button type="button" class="btn btn-sm" data-read="box:${b.id}">${ICON.edit} Ablesen</button>` : ''}
                 </div>`);
-            }).join('') || '<p class="muted">Noch keine Stromkästen angelegt.</p>'}
-            ${fold('haus', `<span class="pin pin-box pin-house" style="transform:none">${ICON.house}</span>`, ['Zähler im Haus', 'beim Mieter, kein Kasten'],
-              cnt(inHouse.length, 'Zähler', 'Zähler') || '<span class="if-c muted">keine</span>',
-              inHouse.length ? `<ul class="bx-meters">${MapUI.boxMeterGroups(inHouse, { avg: true, edit: true })}</ul>
+            }).join('') || (boxes.length ? '' : '<p class="muted">Noch keine Stromkästen angelegt.</p>')}
+            ${flt !== 'alle' && !pick(inHouse).length ? '' : fold('haus', `<span class="pin pin-box pin-house" style="transform:none">${ICON.house}</span>`, ['Zähler im Haus', 'Sicherung keinem Kasten zugeordnet'],
+              cnt(pick(inHouse).length, 'Zähler', 'Zähler') || '<span class="if-c muted">keine</span>',
+              pick(inHouse).length ? `<ul class="bx-meters">${MapUI.boxMeterGroups(pick(inHouse), { avg: true, edit: true })}</ul>
                 <div class="card-actions"><button type="button" class="btn btn-sm" data-read="haus">${ICON.edit} Ablesen</button></div>` : '<p class="muted small">–</p>')}
           </div>
 
@@ -2574,6 +2596,7 @@
       if (nb) nb.onclick = () => Actions.newBox(false);
       if (nt) nt.onclick = () => Actions.newTank(false);
       $$('[data-edit-box]', root).forEach((b) => b.onclick = () => Actions.editBox(b.dataset.editBox));
+      $$('[data-sfilter]', root).forEach((b) => b.onclick = () => { this.stromFilter = b.dataset.sfilter; rerender(); });
       $$('.infra-list [data-goto]', root).forEach((el) => el.addEventListener('click', (e) => {
         if (el.closest('.is-reading')) return;   // beim Ablesen nicht wegspringen
         location.hash = el.dataset.goto;
@@ -2680,7 +2703,7 @@
       const groups = [];
       if (this.type === 'strom') {
         S.boxesSorted().forEach((b) => groups.push({ key: b.id, title: `Kasten ${b.nr}`, sub: b.location, pin: `<span class="pin pin-box">${ICON.strom}<span>${h(b.nr)}</span></span>`, meters: S.metersInBox(b.id).filter((m) => m.type === 'strom') }));
-        groups.push({ key: 'haus', title: 'Im Haus', sub: 'Zähler beim Mieter', pin: '', meters: meters.filter((m) => m.inHouse) });
+        groups.push({ key: 'haus', title: 'Im Haus', sub: 'Zähler beim Mieter, Sicherung ohne Kasten', pin: '', meters: meters.filter((m) => m.inHouse && !S.box(m.fuseBoxId)) });
         groups.push({ key: 'ohne', title: 'Ohne Kasten', sub: '', pin: '', meters: meters.filter((m) => !m.inHouse && !S.box(m.boxId)) });
       } else {
         const byTank = (tid) => meters.filter((m) => { const p = S.parcel(m.parcelId); return p && p.gas === 'tank' && p.gasTankId === tid; });
