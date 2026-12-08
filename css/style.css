@@ -586,11 +586,10 @@ body.is-locked { padding-bottom: 0; }
 .leaflet-container .pin-tank { transform: translateX(calc(-50% + 25px)) scale(var(--pin-s, 1)); }
 .leaflet-container .pin-box.is-selected { transform: translateX(calc(-50% + 22px)) scale(calc(var(--pin-s, 1) * 1.15 + .1)); }
 .leaflet-container .pin-tank.is-selected { transform: translateX(calc(-50% + 25px)) scale(calc(var(--pin-s, 1) * 1.15 + .1)); }
-/* Parzelle gewählt: zugehöriger Stromkasten / Gastank leuchtet (Ring in der eigenen Farbe) */
-.pin-box.is-linked { border-color: #b7860b; box-shadow: 0 0 0 4px rgba(240,180,41,.55), 0 0 14px 4px rgba(240,180,41,.65); }
-.pin-tank.is-linked { border-color: #1f7a5c; box-shadow: 0 0 0 4px rgba(143,220,188,.7), 0 0 14px 4px rgba(47,158,116,.55); }
-.leaflet-container .pin-box.is-linked { transform: translateX(calc(-50% + 22px)) scale(calc(var(--pin-s, 1) * 1.1 + .1)); }
-.leaflet-container .pin-tank.is-linked { transform: translateX(calc(-50% + 25px)) scale(calc(var(--pin-s, 1) * 1.1 + .1)); }
+/* Parzelle gewählt: zugehöriger Stromkasten / Gastank genauso hervorgehoben wie beim direkten Anklicken (.is-selected) */
+.pin.is-linked { border-color: #1b2a1e; box-shadow: 0 0 0 4px rgba(27,42,30,.25), 0 2px 8px rgba(0,0,0,.4); }
+.leaflet-container .pin-box.is-linked { transform: translateX(calc(-50% + 22px)) scale(calc(var(--pin-s, 1) * 1.15 + .1)); }
+.leaflet-container .pin-tank.is-linked { transform: translateX(calc(-50% + 25px)) scale(calc(var(--pin-s, 1) * 1.15 + .1)); }
 
 @media (min-width: 861px) {
   .sync { margin-left: auto; }
