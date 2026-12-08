@@ -116,7 +116,7 @@
   function meterCodeHtml(m, empty = '—') {
     const code = S.meterCode(m);
     if (!code) return h(empty);
-    const fb = m.inHouse && m.type === 'strom' ? S.box(m.fuseBoxId) : null;
+    const fb = m.inHouse && m.type === 'strom' ? S.box(S.houseBoxId(m)) : null;
     if (fb) return `<span class="mc-pre">${h(fb.nr)}/</span><span class="mc-nr">im Haus</span>${m.number ? `<span class="mc-sub"> (${h(m.number)})</span>` : ''}`;
     const b = m.boxId && !m.inHouse ? S.box(m.boxId) : null;
     if (b && m.number && code.startsWith(`${b.nr}/`)) return `<span class="mc-pre">${h(b.nr)}/</span><span class="mc-nr">${h(m.number)}</span>`;
@@ -694,7 +694,7 @@
       if (context === 'parcel') {
         const b = S.box(m.boxId);
         const where = m.type === 'strom'
-          ? (m.inHouse ? (S.box(m.fuseBoxId) ? `im Haus · Sicherung in <button class="link-btn" data-goto="#/karte/box/${m.fuseBoxId}">Kasten ${h(S.box(m.fuseBoxId).nr)}</button>` : 'im Haus') : b ? `<button class="link-btn" data-goto="#/karte/box/${b.id}">Kasten ${h(b.nr)}</button>` : '<span class="warn">kein Kasten</span>')
+          ? (m.inHouse ? (S.box(S.houseBoxId(m)) ? `im Haus · Sicherung in <button class="link-btn" data-goto="#/karte/box/${S.houseBoxId(m)}">Kasten ${h(S.box(S.houseBoxId(m)).nr)}</button>` : 'im Haus') : b ? `<button class="link-btn" data-goto="#/karte/box/${b.id}">Kasten ${h(b.nr)}</button>` : '<span class="warn">kein Kasten</span>')
             + (S.fusesText(m) ? ` · Sich. ${h(S.fusesText(m))}` : '')
           : h(m.location || 'Ort nicht angegeben');
         return `<li class="meter-item">${ICON[m.type]}<div class="body">
@@ -1628,7 +1628,7 @@
       if (!p) { root.innerHTML = '<div class="page"><p>Parzelle nicht gefunden.</p></div>'; return; }
       const blankMeter = (type) => ({ id: null, type, number: '', boxId: '', inHouse: false, purpose: '', label: '', location: '', fuses: [], fuseBoxId: '' });
       // Arbeitskopie der Zähler
-      const meters = isNew ? [blankMeter('strom')] : S.metersOf(p.id).map((m) => ({ ...m, fuses: (m.fuses || []).map((f) => ({ ...f })) }));
+      const meters = isNew ? [blankMeter('strom')] : S.metersOf(p.id).map((m) => ({ ...m, fuseBoxId: m.inHouse ? S.houseBoxId(m) : m.fuseBoxId, fuses: (m.fuses || []).map((f) => ({ ...f })) }));
       const fuseBoxOpts = [['', '– Kasten der Sicherung –'], ...S.boxesSorted().map((b) => [b.id, `Kasten ${b.nr}`])];
       const removed = [];
 
@@ -1921,7 +1921,7 @@
             boxId: strom && !m.inHouse ? m.boxId : '', inHouse: strom && !!m.inHouse,
             location: strom ? '' : (m.location || '').trim(), purpose: '', label: '', parcelId: p.id,
             fuses: strom ? (m.fuses || []).map((f) => ({ nr: f.nr.trim(), label: f.label.trim() })).filter((f) => f.nr || f.label) : [],
-            fuseBoxId: strom && m.inHouse ? m.fuseBoxId || '' : '',
+            fuseBoxId: strom && m.inHouse ? m.fuseBoxId || m.boxId || '' : '',
           };
           if (m.id) Object.assign(S.meter(m.id), clean);
           else if (clean.number || clean.boxId || clean.inHouse) S.data.meters.push({ id: S.uid('m'), notes: '', ...clean });
@@ -2496,7 +2496,7 @@
       const boxes = S.boxesSorted();
       const tanks = S.tanksSorted();
       const unassigned = S.data.meters.filter((m) => m.type === 'strom' && !m.inHouse && !S.box(m.boxId));
-      const inHouse = S.sortMeters(S.data.meters.filter((m) => m.type === 'strom' && m.inHouse && !S.box(m.fuseBoxId)));
+      const inHouse = S.sortMeters(S.data.meters.filter((m) => m.type === 'strom' && m.inHouse && !S.box(S.houseBoxId(m))));
       const chip = (p) => `<a href="#/parzelle/${p.id}" class="badge" style="text-decoration:none"><span class="dot" style="background:${statusOf(p).color}"></span>${h(p.nr)}</a>`;
 
       // Parzelle + Mieter je Zeile (doppelte Parzellen nur einmal)
@@ -2703,7 +2703,7 @@
       const groups = [];
       if (this.type === 'strom') {
         S.boxesSorted().forEach((b) => groups.push({ key: b.id, title: `Kasten ${b.nr}`, sub: b.location, pin: `<span class="pin pin-box">${ICON.strom}<span>${h(b.nr)}</span></span>`, meters: S.metersInBox(b.id).filter((m) => m.type === 'strom') }));
-        groups.push({ key: 'haus', title: 'Im Haus', sub: 'Zähler beim Mieter, Sicherung ohne Kasten', pin: '', meters: meters.filter((m) => m.inHouse && !S.box(m.fuseBoxId)) });
+        groups.push({ key: 'haus', title: 'Im Haus', sub: 'Zähler beim Mieter, Sicherung ohne Kasten', pin: '', meters: meters.filter((m) => m.inHouse && !S.box(S.houseBoxId(m))) });
         groups.push({ key: 'ohne', title: 'Ohne Kasten', sub: '', pin: '', meters: meters.filter((m) => !m.inHouse && !S.box(m.boxId)) });
       } else {
         const byTank = (tid) => meters.filter((m) => { const p = S.parcel(m.parcelId); return p && p.gas === 'tank' && p.gasTankId === tid; });
