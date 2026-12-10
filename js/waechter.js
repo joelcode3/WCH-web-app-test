@@ -139,12 +139,12 @@
       if (!r || !r.connected) {
         if (!isBus && !editMode) return '';
         return `<section class="wd-box"><h3>Stromwächter</h3>
-          <p class="small muted">Warnt per SMS bei Stromausfall (Hue Bridge nicht erreichbar) und Frostgefahr (Hue-Bewegungsmelder unter 6 °C).</p>
+          <p class="small muted">Warnt per SMS bei Frostgefahr (Hue-Bewegungsmelder unter 6 °C). Stromausfall (Hue Bridge nicht erreichbar) wird nur hier angezeigt, ohne SMS.</p>
           <div class="wd-actions"><button type="button" class="btn btn-sm" data-wd="connect">Mit Hue verbinden</button></div></section>`;
       }
       const s = this.summary(o.id);
       const lines = [];
-      if (r.online === false) lines.push(`<li class="is-alarm"><i></i><span>Hue Bridge nicht erreichbar seit ${time(r.last_ok || r.since)} – möglicher Stromausfall${isLong(r) ? (r.alarm_offline ? ' (SMS verschickt)' : '') : limitFor(r.last_ok || r.since) > OFFLINE_MIN ? ' (nachts Warnung erst nach 3 Std.)' : ' (Warnung nach 30 Min.)'}</span></li>`);
+      if (r.online === false) lines.push(`<li class="is-alarm"><i></i><span>Hue Bridge nicht erreichbar seit ${time(r.last_ok || r.since)} – möglicher Stromausfall (keine SMS)</span></li>`);
       else if (r.online === true) lines.push(`<li class="is-ok"><i></i><span>Strom ok – Hue Bridge erreichbar</span></li>`);
       else lines.push('<li class="is-wait"><i></i><span>Wird gleich geprüft …</span></li>');
       (r.sensors || []).forEach((x) => {

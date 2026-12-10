@@ -3181,7 +3181,7 @@
             </section>`}
             ${window.Waechter ? `<section class="card">
               <h2>Stromwächter (SMS)</h2>
-              <p class="small" style="margin-top:0">Warnt per SMS bei Stromausfall in den Londonbussen und wenn die Temperatur im Bad unter 6 °C fällt.</p>
+              <p class="small" style="margin-top:0">Warnt per SMS, wenn die Temperatur im Bad unter 6 °C fällt. Stromausfall (Bridge nicht erreichbar) zeigt die App nur an, ohne SMS. Technik-Hinweise (Batterie, Hue-/Tuya-Zugang) gehen nur an <code>SMS_ADMIN</code>.</p>
               <div class="card-actions" style="margin-top:0"><button class="btn btn-ghost" data-wd="test">Test-SMS senden</button></div>
               <p class="small muted">Geht an alle Nummern, die in Supabase unter Edge Functions → Secrets bei <code>SMS_EMPFAENGER</code> eingetragen sind.</p>
             </section>` : ''}
