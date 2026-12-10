@@ -2,7 +2,7 @@
 //
 // Je Unterkunft (z. B. Londonbus) ist eine Philips Hue Bridge verbunden. Alle 5 Minuten
 // (Zeitplan: supabase/waechter-zeitplan.sql) prüft die Funktion über die Hue-Fernsteuerung:
-//   - Ist die Bridge erreichbar? Nein, länger als 30 Min. (nachts 22–8 Uhr: 3 Std.) → SMS (Strom oder Internet weg; Hinweis, wenn andere Bridges laufen)
+//   - Ist die Bridge erreichbar? Nein, länger als 30 Min. (nachts 22–8 Uhr: 3 Std.) → Ausfall in der App; SMS nur, wenn OFFLINE_SMS an ist (derzeit aus)
 //   - Temperatur der Hue-Bewegungsmelder: unter 6 °C → sofort SMS „Frostgefahr“ (Entwarnung ab 8 °C)
 // SMS-Texte kurz halten (höchstens 160 Zeichen, kein °, keine „“ –): sonst zählt seven.io 2 SMS je Nummer.
 //   - Batterie eines Melders unter 15 % → SMS
@@ -28,6 +28,9 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+// SMS „Bridge nicht erreichbar“ samt Entwarnung: vorerst aus (Betreiber 10.12.2026: zu viele SMS).
+// Die App zeigt den Ausfall weiter an; Frostwarnung und Technik-Hinweise an SMS_ADMIN bleiben.
+export const OFFLINE_SMS = false;
 export const OFFLINE_MIN = 30;     // Minuten nicht erreichbar → Warnung (tagsüber)
 export const OFFLINE_MIN_NIGHT = 180; // Ausfall beginnt nachts → erst nach 3 Std. (nächtliche Hue-/Router-Aussetzer lösen keine SMS aus)
 export const NIGHT_FROM = 22, NIGHT_TO = 8; // Nacht = 22:00–7:59 Uhr (deutsche Zeit)
@@ -251,7 +254,7 @@ export function createWaechter(db: Db, env: Env, fetchFn: typeof fetch = fetch, 
     const now = nowFn(), iso = now.toISOString();
     const [bridges, statuses, names] = await Promise.all([db.bridges(), db.statuses(), db.placeNames()]);
     const byId = new Map(statuses.map((s) => [s.place_id, s]));
-    const alerts: { s: Status; flag?: 'alarm_offline' | 'alarm_frost' | 'alarm_battery'; value?: boolean; offline?: boolean; admin?: boolean; text: string }[] = [];
+    const alerts: { s: Status; flag?: 'alarm_offline' | 'alarm_frost' | 'alarm_battery'; value?: boolean; offline?: boolean; admin?: boolean; silent?: boolean; text: string }[] = [];
     const results: Status[] = [];
 
     // erst alle abfragen (nacheinander), dann auswerten – so ist bekannt, ob andere Bridges erreichbar sind
@@ -285,7 +288,7 @@ export function createWaechter(db: Db, env: Env, fetchFn: typeof fetch = fetch, 
 
       if (r.state === 'online') {
         if (s.online !== true) s.since = iso;
-        if (s.alarm_offline) alerts.push({ s, flag: 'alarm_offline', value: false, text: `${name}: Entwarnung, alles wieder Takko. Bridge wieder erreichbar (weg seit ${clock(s.last_ok)}).` });
+        if (s.alarm_offline) alerts.push({ s, flag: 'alarm_offline', value: false, silent: !OFFLINE_SMS, text: `${name}: Entwarnung, alles wieder Takko. Bridge wieder erreichbar (weg seit ${clock(s.last_ok)}).` });
         s.online = true;
         s.last_ok = iso;
         if (r.sensors) s.sensors = r.sensors;
@@ -320,7 +323,7 @@ export function createWaechter(db: Db, env: Env, fetchFn: typeof fetch = fetch, 
         // gezählt ab „zuletzt erreichbar“ (der Ausfall begann irgendwann danach)
         const gone = s.last_ok || s.since;
         if (!s.alarm_offline && minutes(gone, now) >= offlineLimit(gone) - 0.5) {
-          alerts.push({ s, flag: 'alarm_offline', value: true, offline: true, text: `${name}: Oha, Bridge nicht erreichbar seit ${clock(gone)}. Strom oder Internet weg? Bitte checken!` });
+          alerts.push({ s, flag: 'alarm_offline', value: true, offline: true, silent: !OFFLINE_SMS, text: `${name}: Oha, Bridge nicht erreichbar seit ${clock(gone)}. Strom oder Internet weg? Bitte checken!` });
         }
       }
       results.push(s);
@@ -331,8 +334,10 @@ export function createWaechter(db: Db, env: Env, fetchFn: typeof fetch = fetch, 
     if (reachable.length) alerts.forEach((a) => { if (a.offline) a.text += ` ${reachable.join(', ')} läuft. Tipp: neu einstecken.`; });
     // eine gemeinsame SMS je Empfängerkreis: Warnungen an alle, Technik-Hinweise (Batterie, Zugang) nur an den Betreiber
     let smsError: string | null = null;
+    // stille Meldungen (Bridge-Ausfall, solange OFFLINE_SMS aus ist): nur den Merker setzen, keine SMS
+    alerts.filter((a) => a.silent).forEach((a) => { if (a.flag) a.s[a.flag] = a.value as boolean; });
     for (const nurAdmin of [false, true]) {
-      const group = alerts.filter((a) => !!a.admin === nurAdmin);
+      const group = alerts.filter((a) => !a.silent && !!a.admin === nurAdmin);
       if (!group.length) continue;
       const both = group.filter((a) => a.flag === 'alarm_offline' && a.value).length > 1;
       const text = group.map((a) => a.text).join('\n') + (both ? '\nMehrere gleichzeitig, evtl. Internet- oder Hue-Störung.' : '');
@@ -343,7 +348,7 @@ export function createWaechter(db: Db, env: Env, fetchFn: typeof fetch = fetch, 
     }
     if (smsError !== null) results.forEach((s) => { s.sms_error = smsError as string; });
     for (const s of results) await db.saveStatus(s);
-    return { checked: results.length, alerts: alerts.map((a) => a.text) };
+    return { checked: results.length, alerts: alerts.filter((a) => !a.silent).map((a) => a.text) };
   }
 
   // ---------- Hue verbinden ----------
@@ -424,7 +429,7 @@ export function createWaechter(db: Db, env: Env, fetchFn: typeof fetch = fetch, 
       return json({ ok: true });
     }
     if (action === 'test-sms') {
-      const r = await sendSms(`TEST: So ne SMS kommt bei Stromausfall in den Londonbussen oder wenn ein Bad unter ${FROST_TEMP} Grad fällt.`);
+      const r = await sendSms(`TEST: So ne SMS kommt, wenn ein Bad in den Londonbussen unter ${FROST_TEMP} Grad fällt.`);
       return json(r, r.ok ? 200 : 400);
     }
     if (action === 'check-now') return json(await check(body.place_id ? String(body.place_id) : undefined));

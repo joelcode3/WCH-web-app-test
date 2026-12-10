@@ -86,6 +86,8 @@ ist sie länger als 30 Minuten nicht erreichbar (Strom oder Internet weg; beginn
 zwischen 22 und 8 Uhr, erst nach 3 Stunden – nächtliche Hue-/Router-Aussetzer), fällt ein
 Hue-Bewegungsmelder unter 6 °C (Frostgefahr, sofort, Entwarnung ab 8 °C) oder wird eine Melder-Batterie
 schwach, kommt eine SMS – und eine Entwarnung, sobald alles wieder in Ordnung ist.
+Seit 10.12.2026 ist die SMS bei „Bridge nicht erreichbar“ aus (zu viele SMS; Schalter `OFFLINE_SMS` in der
+Funktion) – der Ausfall steht nur noch in der App. Frost-SMS gehen an alle, Technik-Hinweise an `SMS_ADMIN`.
 In der App steht der Zustand beim Bus (Map → Bus antippen) und im Reiter **airbnb**.
 
 Einmal einrichten (ca. 45 Minuten):
