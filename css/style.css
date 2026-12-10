@@ -346,6 +346,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--w
 .meter-edit-box { grid-template-columns: 1fr 1.3fr 1fr auto; }
 .meter-edit .meter-remove { grid-column: -2 / -1; grid-row: 1; align-self: end; margin-bottom: 4px; }
 .meter-edit.has-warn { border-color: #e7b8ad; background: #fdf3f0; }
+.meter-edit .me-read { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 8px; border-top: 1px dashed var(--linie); }
 .dup-warn { grid-column: 1 / -1; margin: 2px 0 0; color: var(--gefahr); font-weight: 600; font-size: .88rem; }
 .dup-warn::before { content: '!'; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 6px; border-radius: 50%;
   background: var(--gefahr); color: #fff; font-weight: 800; font-size: .72rem; vertical-align: 1px; }
@@ -586,11 +587,10 @@ body.is-locked { padding-bottom: 0; }
 .leaflet-container .pin-tank { transform: translateX(calc(-50% + 25px)) scale(var(--pin-s, 1)); }
 .leaflet-container .pin-box.is-selected { transform: translateX(calc(-50% + 22px)) scale(calc(var(--pin-s, 1) * 1.15 + .1)); }
 .leaflet-container .pin-tank.is-selected { transform: translateX(calc(-50% + 25px)) scale(calc(var(--pin-s, 1) * 1.15 + .1)); }
-/* Parzelle gewählt: zugehöriger Stromkasten / Gastank leuchtet (Ring in der eigenen Farbe) */
-.pin-box.is-linked { border-color: #b7860b; box-shadow: 0 0 0 4px rgba(240,180,41,.55), 0 0 14px 4px rgba(240,180,41,.65); }
-.pin-tank.is-linked { border-color: #1f7a5c; box-shadow: 0 0 0 4px rgba(143,220,188,.7), 0 0 14px 4px rgba(47,158,116,.55); }
-.leaflet-container .pin-box.is-linked { transform: translateX(calc(-50% + 22px)) scale(calc(var(--pin-s, 1) * 1.1 + .1)); }
-.leaflet-container .pin-tank.is-linked { transform: translateX(calc(-50% + 25px)) scale(calc(var(--pin-s, 1) * 1.1 + .1)); }
+/* Parzelle gewählt: zugehöriger Stromkasten / Gastank genauso hervorgehoben wie beim direkten Anklicken (.is-selected) */
+.pin.is-linked { border-color: #1b2a1e; box-shadow: 0 0 0 4px rgba(27,42,30,.25), 0 2px 8px rgba(0,0,0,.4); }
+.leaflet-container .pin-box.is-linked { transform: translateX(calc(-50% + 22px)) scale(calc(var(--pin-s, 1) * 1.15 + .1)); }
+.leaflet-container .pin-tank.is-linked { transform: translateX(calc(-50% + 25px)) scale(calc(var(--pin-s, 1) * 1.15 + .1)); }
 
 @media (min-width: 861px) {
   .sync { margin-left: auto; }
